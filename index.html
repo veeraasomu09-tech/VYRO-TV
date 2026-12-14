@@ -19,22 +19,16 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' https: blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' https: blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
 <script>
   (() => {
     if (window.top !== window.self) {
       try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = 'none'; }
     }
-    let authenticated = false;
-    try { authenticated = sessionStorage.getItem('veeraTv.authenticated') === '1'; } catch (_) {}
+    // Real sign-in is checked by Firebase (see the module script at the end of <body>).
     const localPreview = window.location.protocol === 'file:' || window.location.protocol === 'content:';
-    window.__VEERA_AUTHED = authenticated || localPreview;
-    if (window.__VEERA_AUTHED) {
-      document.documentElement.classList.add('veera-session-ready');
-    } else {
-      document.documentElement.style.visibility = 'hidden';
-      window.location.replace(new URL('login.html', window.location.href).href);
-    }
+    window.__VEERA_AUTHED = localPreview;
+    if (!localPreview) document.documentElement.style.visibility = 'hidden';
   })();
 </script>
 <title>Veera TV</title>
@@ -2728,16 +2722,13 @@ function bindSettings() {
   });
   const accountEmail = $('profile-account-email');
   if (accountEmail) {
-    try { accountEmail.textContent = sessionStorage.getItem('veeraTv.email') || 'Preview session'; }
-    catch (_) { accountEmail.textContent = 'Preview session'; }
+    accountEmail.textContent = 'Preview session';
   }
   const logoutBtn = $('logout-btn');
   if (logoutBtn) logoutBtn.addEventListener('click', () => {
-    try {
-      sessionStorage.removeItem('veeraTv.authenticated');
-      sessionStorage.removeItem('veeraTv.email');
-    } catch (_) {}
-    window.location.replace(new URL('login.html', window.location.href).href);
+    Promise.resolve(window.__veeraSignOut && window.__veeraSignOut()).catch(() => {}).finally(() => {
+      window.location.replace(new URL('login.html', window.location.href).href);
+    });
   });
 }
 
@@ -2751,7 +2742,23 @@ requestAnimationFrame(() => {
     setTimeout(() => { splash.style.display = 'none'; }, 600);
   }, 250);
 });
-if (window.__VEERA_AUTHED) loadFromSheetDB();
+if (window.__VEERA_AUTHED) { window.__veeraStarted = true; loadFromSheetDB(); }
+</script>
+<script type="module">
+  import { auth } from './firebase-config.js';
+  import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+  const toLogin = () => { if (!window.__VEERA_AUTHED) window.location.replace(new URL('login.html', window.location.href).href); };
+  if (!auth) toLogin();
+  else {
+    window.__veeraSignOut = () => signOut(auth);
+    onAuthStateChanged(auth, (user) => {
+      if (!user) { toLogin(); return; }
+      const label = document.getElementById('profile-account-email');
+      if (label) label.textContent = user.email || user.displayName || 'Signed in';
+      document.documentElement.style.visibility = '';
+      if (!window.__veeraStarted) { window.__veeraStarted = true; window.loadFromSheetDB(); }
+    });
+  }
 </script>
 
 </body>

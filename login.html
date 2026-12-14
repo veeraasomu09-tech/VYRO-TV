@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>Sign in · Veera TV</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -83,6 +83,16 @@
     .status { min-height: 20px; margin: 11px 2px 0; color: #ff777e; font-size: 12px; line-height: 1.5; }
     .preview-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 16px; padding: 12px 13px; border: 1px solid rgba(255,255,255,.07); border-radius: 11px; background: rgba(255,255,255,.025); color: #888891; font-size: 11px; line-height: 1.55; }
     .preview-note svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: #c5a56c; }
+    .divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: #666670; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.09); }
+    .google { width: 100%; min-height: 50px; display: flex; justify-content: center; align-items: center; gap: 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; background: #fff; color: #1f1f1f; cursor: pointer; font-size: 14px; font-weight: 600; transition: filter .18s, transform .18s; }
+    .google:hover { filter: brightness(.94); transform: translateY(-1px); }
+    .google svg { width: 18px; height: 18px; }
+    .submit:disabled, .google:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+    .alt-links { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+    .linkbtn { padding: 6px 2px; border: 0; background: none; color: #b9b9c2; cursor: pointer; font-size: 12px; }
+    .linkbtn:hover { color: #fff; }
+    .linkbtn:focus-visible, .google:focus-visible { outline: 2px solid white; outline-offset: 3px; }
     .showcase { position: relative; min-height: 550px; display: grid; place-items: center; isolation: isolate; }
     .showcase::before { content: ''; position: absolute; z-index: -2; inset: 7% 2%; border: 1px solid rgba(255,255,255,.07); border-radius: 34px; background: radial-gradient(ellipse at 55% 35%, rgba(165,24,32,.25), transparent 45%), linear-gradient(145deg, #151116, #09090c 68%); box-shadow: 0 38px 100px rgba(0,0,0,.55); }
     .showcase::after { content: ''; position: absolute; z-index: -1; width: min(62%, 350px); aspect-ratio: 1; border-radius: 50%; background: rgba(229,9,20,.18); filter: blur(85px); transform: translate(16%, -9%); }
@@ -143,18 +153,23 @@
           <div class="field">
             <label for="password">Password</label>
             <div class="input-wrap">
-              <input class="password-input" id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required minlength="4" maxlength="128">
+              <input class="password-input" id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required minlength="6" maxlength="128">
               <button class="reveal" id="reveal-password" type="button" aria-label="Show password" aria-pressed="false">SHOW</button>
             </div>
           </div>
-          <button class="submit" type="submit">
-            <span>Sign in</span>
+          <button class="submit" type="submit" id="submit-btn">
+            <span id="submit-label">Sign in</span>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
+          <div class="divider"><span>or</span></div>
+          <button class="google" type="button" id="google-btn">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+            Continue with Google
+          </button>
           <p class="status" id="login-status" role="status" aria-live="polite"></p>
-          <div class="preview-note">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4.5 6v5.1c0 4.5 3.2 8.5 7.5 9.9 4.3-1.4 7.5-5.4 7.5-9.9V6L12 3Z" stroke="currentColor" stroke-width="1.6"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Preview sign-in is enabled for this browser. Account and password verification will be connected when the backend is added.</span>
+          <div class="alt-links">
+            <button class="linkbtn" type="button" id="toggle-mode">New here? Create an account</button>
+            <button class="linkbtn" type="button" id="forgot-btn">Forgot password?</button>
           </div>
         </form>
       </section>
@@ -172,56 +187,93 @@
 
     <footer><span>© 2026 Veera TV</span><span class="footer-brand">MADE FOR MOVIE LOVERS</span></footer>
   </div>
-  <script>
-    (() => {
-      if (window.top !== window.self) {
-        try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = 'none'; }
-        return;
-      }
-      const AUTH_KEY = 'veeraTv.authenticated';
-      const EMAIL_KEY = 'veeraTv.email';
-      const status = document.getElementById('login-status');
-      const form = document.getElementById('login-form');
-      const emailInput = document.getElementById('email');
-      const passwordInput = document.getElementById('password');
-      const revealButton = document.getElementById('reveal-password');
+  <script type="module">
+    import { auth, configured } from './firebase-config.js';
+    import {
+      signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup,
+      GoogleAuthProvider, sendPasswordResetEmail, onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
-      try {
-        if (sessionStorage.getItem(AUTH_KEY) === '1') {
-          window.location.replace(new URL('./', window.location.href).href);
-          return;
-        }
-      } catch (_) {}
+    const $ = (id) => document.getElementById(id);
+    const status = $('login-status'), form = $('login-form');
+    const emailInput = $('email'), passwordInput = $('password');
+    const submitBtn = $('submit-btn'), googleBtn = $('google-btn');
+    let signUp = false;
+    const home = () => window.location.replace(new URL('./', window.location.href).href);
+    const say = (msg, ok) => { status.style.color = ok ? '#9bd6ad' : '#ff777e'; status.textContent = msg; };
+    const busy = (on) => { submitBtn.disabled = on; googleBtn.disabled = on; };
 
-      revealButton.addEventListener('click', () => {
-        const show = passwordInput.type === 'password';
-        passwordInput.type = show ? 'text' : 'password';
-        revealButton.textContent = show ? 'HIDE' : 'SHOW';
-        revealButton.setAttribute('aria-pressed', String(show));
-        revealButton.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-      });
+    const ERRORS = {
+      'auth/invalid-email': 'That email address does not look right.',
+      'auth/missing-password': 'Enter your password.',
+      'auth/weak-password': 'Choose a password with at least 6 characters.',
+      'auth/email-already-in-use': 'An account with this email already exists. Try signing in.',
+      'auth/invalid-credential': 'Wrong email or password.',
+      'auth/user-not-found': 'Wrong email or password.',
+      'auth/wrong-password': 'Wrong email or password.',
+      'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
+      'auth/network-request-failed': 'Network error. Check your internet connection.',
+      'auth/popup-closed-by-user': 'Google sign-in was closed before finishing.',
+      'auth/cancelled-popup-request': '',
+      'auth/popup-blocked': 'Your browser blocked the Google pop-up. Allow pop-ups and try again.',
+      'auth/unauthorized-domain': 'This domain is not authorised in Firebase yet.',
+      'auth/operation-not-allowed': 'This sign-in method is not enabled in Firebase yet.'
+    };
+    const explain = (err) => (err && err.code in ERRORS) ? ERRORS[err.code] : 'Something went wrong. Please try again.';
 
-      form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        status.textContent = '';
+    $('reveal-password').addEventListener('click', () => {
+      const show = passwordInput.type === 'password';
+      passwordInput.type = show ? 'text' : 'password';
+      $('reveal-password').textContent = show ? 'HIDE' : 'SHOW';
+      $('reveal-password').setAttribute('aria-pressed', String(show));
+      $('reveal-password').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+
+    $('toggle-mode').addEventListener('click', () => {
+      signUp = !signUp;
+      $('submit-label').textContent = signUp ? 'Create account' : 'Sign in';
+      $('toggle-mode').textContent = signUp ? 'Already have an account? Sign in' : 'New here? Create an account';
+      passwordInput.autocomplete = signUp ? 'new-password' : 'current-password';
+      say('');
+    });
+
+    if (!configured) {
+      say('Sign-in is not set up yet. Add the Firebase config in firebase-config.js.');
+      busy(true);
+    } else {
+      onAuthStateChanged(auth, (user) => { if (user) home(); });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        say('');
         emailInput.value = emailInput.value.trim();
         if (!form.reportValidity()) return;
-        if (passwordInput.value.length < 4) {
-          status.textContent = 'Enter a password with at least 4 characters.';
-          passwordInput.focus();
-          return;
-        }
+        busy(true);
         try {
-          sessionStorage.setItem(AUTH_KEY, '1');
-          sessionStorage.setItem(EMAIL_KEY, emailInput.value);
-          status.style.color = '#9bd6ad';
-          status.textContent = 'Welcome to Veera TV…';
-          window.setTimeout(() => window.location.replace(new URL('./', window.location.href).href), 220);
-        } catch (_) {
-          status.textContent = 'Browser session storage is unavailable. Please enable site storage and try again.';
-        }
+          if (signUp) await createUserWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
+          else await signInWithEmailAndPassword(auth, emailInput.value, passwordInput.value);
+          say('Welcome to Veera TV…', true);
+          home();
+        } catch (err) { say(explain(err)); busy(false); }
       });
-    })();
+
+      googleBtn.addEventListener('click', async () => {
+        say('');
+        busy(true);
+        try {
+          await signInWithPopup(auth, new GoogleAuthProvider());
+          say('Welcome to Veera TV…', true);
+          home();
+        } catch (err) { say(explain(err)); busy(false); }
+      });
+
+      $('forgot-btn').addEventListener('click', async () => {
+        emailInput.value = emailInput.value.trim();
+        if (!emailInput.value || !emailInput.checkValidity()) { say('Enter your email above first, then tap "Forgot password?".'); emailInput.focus(); return; }
+        try { await sendPasswordResetEmail(auth, emailInput.value); } catch (err) { if (err && err.code === 'auth/network-request-failed') { say(explain(err)); return; } }
+        say('If an account exists for that email, a reset link is on its way.', true);
+      });
+    }
   </script>
 </body>
 </html>
