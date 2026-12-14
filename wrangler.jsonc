@@ -1,0 +1,15 @@
+{
+  "name": "vyro-tv",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/__/*"]
+  },
+  "routes": [
+    { "pattern": "veeraplay.in", "custom_domain": true },
+    { "pattern": "www.veeraplay.in", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}

@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src https://veeratv.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://veeratv.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>Sign in · Veera TV</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -204,7 +204,11 @@
     // Firebase Auth settings (authorized domains, enabled providers).
     const firebaseConfig = {
       apiKey: 'AIzaSyDhDJH_dedmaJ4dGna4r7ptfEONa-m3IrI',
-      authDomain: 'veeratv.firebaseapp.com',
+      // On our own domains the Worker proxies /__/auth/*, so Google shows
+      // "continue to veeraplay.in". Elsewhere fall back to Firebase's domain.
+      authDomain: ['veeraplay.in', 'www.veeraplay.in'].includes(window.location.hostname)
+        ? window.location.hostname
+        : 'veeratv.firebaseapp.com',
       projectId: 'veeratv',
       storageBucket: 'veeratv.firebasestorage.app',
       messagingSenderId: '239559609890',
