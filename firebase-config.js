@@ -4,10 +4,12 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
 export const firebaseConfig = {
-  apiKey: 'PASTE_API_KEY',
-  authDomain: 'PASTE_PROJECT_ID.firebaseapp.com',
-  projectId: 'PASTE_PROJECT_ID',
-  appId: 'PASTE_APP_ID'
+  apiKey: 'AIzaSyDhDJH_dedmaJ4dGna4r7ptfEONa-m3IrI',
+  authDomain: 'veeratv.firebaseapp.com',
+  projectId: 'veeratv',
+  storageBucket: 'veeratv.firebasestorage.app',
+  messagingSenderId: '239559609890',
+  appId: '1:239559609890:web:afee5184919e720b71847b'
 };
 
 export const configured = !String(firebaseConfig.apiKey).startsWith('PASTE');
