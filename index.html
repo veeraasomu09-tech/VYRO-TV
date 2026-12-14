@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' https: blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' https: blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
 <script>
   (() => {
     if (window.top !== window.self) {
@@ -1048,7 +1048,11 @@
 'use strict';
 
 /* ========== CONFIG ========== */
-const SHEETDB_URL = 'https://sheetdb.io/api/v1/li7k347f7ujpx';
+// Catalog lives in Supabase. Row-level security only returns rows to
+// requests that carry a valid Firebase ID token for project "veeratv".
+const SUPABASE_URL = 'https://jpbgfzslmntmtzvfebiw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_OtV3sstVzcZzA75BEEyFxw_80kJIzDG';
+const CATALOG_URL = SUPABASE_URL + '/rest/v1/titles?select=*&order=sort_order.asc,id.asc';
 const HLS_CDN = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.7/dist/hls.min.js';
 const ALLOWED_URL_PROTOCOLS = /^https?:$/i;
 const MAX_WATCHLIST = 200;
@@ -1366,7 +1370,7 @@ function updateOnlineBanner() {
 window.addEventListener('online', () => {
   updateOnlineBanner();
   toast('Back online');
-  if (!allItems.length) loadFromSheetDB();
+  if (!allItems.length) loadCatalog();
   if (playerView && playerView.classList.contains('active') && errorModal.classList.contains('show')) {
     retryPlayback();
   }
@@ -2632,17 +2636,19 @@ function showSkeletons() {
     </div>`;
 }
 
-async function loadFromSheetDB() {
+async function loadCatalog() {
   if (isLoadingCatalog) return;
   isLoadingCatalog = true;
   showSkeletons();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(SHEETDB_URL, {
+    if (typeof window.veeraGetIdToken !== 'function') throw new Error('Not signed in');
+    const idToken = await window.veeraGetIdToken();
+    const res = await fetch(CATALOG_URL, {
       signal: controller.signal,
       cache: 'no-store',
-      headers: { Accept: 'application/json' }
+      headers: { Accept: 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + idToken }
     });
     if (!res.ok) throw new Error('Request failed: ' + res.status);
     const raw = await res.json();
@@ -2670,10 +2676,10 @@ function showLoadError() {
     <div class="load-fail">
       <div class="icon">📡</div>
       <p>${navigator.onLine ? t('loadFail') : t('offline')}</p>
-      <button class="retry-btn" type="button" onclick="loadFromSheetDB()">${t('retry')}</button>
+      <button class="retry-btn" type="button" onclick="loadCatalog()">${t('retry')}</button>
     </div>`;
 }
-window.loadFromSheetDB = loadFromSheetDB;
+window.loadCatalog = loadCatalog;
 
 function bindSettings() {
   const langSel = $('lang-select');
@@ -2751,7 +2757,40 @@ requestAnimationFrame(() => {
     setTimeout(() => { splash.style.display = 'none'; }, 600);
   }, 250);
 });
-if (window.__VEERA_AUTHED) loadFromSheetDB();
+window.__veeraAppReady = true;
+if (window.__veeraUserReady) loadCatalog();
+</script>
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+  import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+
+  const app = initializeApp({
+    apiKey: 'AIzaSyDhDJH_dedmaJ4dGna4r7ptfEONa-m3IrI',
+    authDomain: ['veeraplay.in', 'www.veeraplay.in'].includes(window.location.hostname)
+      ? window.location.hostname
+      : 'veeratv.firebaseapp.com',
+    projectId: 'veeratv',
+    storageBucket: 'veeratv.firebasestorage.app',
+    messagingSenderId: '239559609890',
+    appId: '1:239559609890:web:afee5184919e720b71847b'
+  });
+  const auth = getAuth(app);
+  let started = false;
+  onAuthStateChanged(auth, (user) => {
+    if (!user) {
+      try {
+        sessionStorage.removeItem('veeraTv.authenticated');
+        sessionStorage.removeItem('veeraTv.email');
+      } catch (_) {}
+      window.location.replace(new URL('login.html', window.location.href).href);
+      return;
+    }
+    window.veeraGetIdToken = () => user.getIdToken();
+    if (started) return;
+    started = true;
+    window.__veeraUserReady = true;
+    if (window.__veeraAppReady) window.loadCatalog();
+  });
 </script>
 
 </body>
