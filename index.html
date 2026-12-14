@@ -2,16 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<link rel="icon" type="image/png" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
-<link rel="shortcut icon" type="image/png" href="logo.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#08080a">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#08080a">
+<meta name="description" content="Veera TV — stream movies and shows. Your stories, your screen.">
+<meta property="og:title" content="Veera TV">
+<meta property="og:description" content="Your stories. Your screen.">
+<meta property="og:image" content="https://veeraplay.in/logo.png">
+<meta property="og:url" content="https://veeraplay.in/">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Veera TV">
+<link rel="canonical" href="https://veeraplay.in/">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; media-src 'self' https: blob:; connect-src 'self' https: blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none';">
 <script>
   (() => {
+    if (window.top !== window.self) {
+      try { window.top.location = window.self.location.href; } catch (_) { document.documentElement.style.display = 'none'; }
+    }
     let authenticated = false;
     try { authenticated = sessionStorage.getItem('veeraTv.authenticated') === '1'; } catch (_) {}
     const localPreview = window.location.protocol === 'file:' || window.location.protocol === 'content:';
@@ -29,7 +42,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://img1.hotstarext.com" crossorigin>
 <link rel="preconnect" href="https://img10.hotstar.com" crossorigin>
-<link rel="preconnect" href="https://github.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -67,6 +79,10 @@
   }
 
   html { scroll-behavior: smooth; }
+  button, [role="button"], .chip, .nav-item { touch-action: manipulation; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .card:focus-visible { outline: none; }
+  .card:focus-visible .poster, .hero-slide:focus-visible { box-shadow: 0 0 0 3px var(--red-primary), inset 0 0 0 1px var(--glass-border); }
   body {
     background: var(--bg-main);
     color: var(--text-primary);
@@ -143,17 +159,9 @@
   .logo span { color: var(--red-primary); text-shadow: 0 0 12px var(--red-glow); }
 
   /* PAGE TRANSITIONS */
-  .tab-view {
-    display: none;
-    opacity: 0;
-    transform: translateY(8px);
-    transition: opacity 0.28s ease, transform 0.28s ease;
-  }
-  .tab-view.active-tab {
-    display: block;
-    opacity: 1;
-    transform: translateY(0);
-  }
+  .tab-view { display: none; }
+  .tab-view.active-tab { display: block; animation: tabIn 0.28s ease both; }
+  @keyframes tabIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
   /* HERO BANNER — stacked book-flip peek */
   .hero { padding: 16px 0 8px; }
@@ -551,9 +559,10 @@
     font-family: 'JetBrains Mono', monospace;
   }
   .seekbar-container {
-    flex: 1; height: 4px; background: rgba(255,255,255,0.15); border-radius: 2px;
+    flex: 1; height: 4px; outline-offset: 6px; background: rgba(255,255,255,0.15); border-radius: 2px;
     position: relative; cursor: pointer; display: flex; align-items: center; touch-action: none;
   }
+  .seekbar-container::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; bottom: -12px; }
   .seekbar-buffer {
     position: absolute; height: 100%; width: 0%;
     background: rgba(229,9,20,0.22); border-radius: 2px; pointer-events: none;
@@ -779,7 +788,7 @@
   </section>
 
   <div class="chips" role="tablist" aria-label="Categories">
-    <div class="chip on" data-cat="all">All</div>
+    <button type="button" class="chip on" data-cat="all">All</button>
   </div>
 
   <main class="rows" id="rows"></main>
@@ -917,6 +926,10 @@
     <symbol id="ic-fwd10" viewBox="0 0 24 24"><path d="M4 6 L12 12 L4 18 Z"/><path d="M12 6 L20 12 L12 18 Z"/></symbol>
     <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
     <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
+    <symbol id="ic-fs" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
+    <symbol id="ic-fs-exit" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></symbol>
+    <symbol id="ic-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+    <symbol id="ic-mute" viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></symbol>
     <symbol id="ic-aspect" viewBox="0 0 24 24"><path d="M19 12h-2v3h-3v2h5v-5zM7 9h3V7H5v5h2V9zm14-6H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z"/></symbol>
   </defs>
 </svg>
@@ -976,7 +989,13 @@
         <div class="stream-badge">VEERA TV</div>
       </div>
       <div class="quick-actions-bar">
-        <button class="icon-btn" id="speed-toggle-btn" onclick="toggleSpeedDropdown(event)">1X</button>
+        <button class="icon-btn" id="speed-toggle-btn" onclick="toggleSpeedDropdown(event)" aria-label="Playback speed">1X</button>
+        <button class="icon-btn" id="mute-btn" onclick="toggleMute()" aria-label="Mute">
+          <svg viewBox="0 0 24 24"><use href="#ic-vol"/></svg>
+        </button>
+        <button class="icon-btn" id="fs-btn" onclick="toggleFullscreen()" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24"><use href="#ic-fs"/></svg>
+        </button>
       </div>
       <div class="speed-dropdown" id="speed-dropdown">
         <button onclick="changeSpeed(0.5,'0.5X')">0.5x</button>
@@ -991,7 +1010,7 @@
     <div class="footer-section" id="footer-section">
       <div class="seekbar-row">
         <div class="time-text" id="current-time-txt">0:00</div>
-        <div class="seekbar-container" id="seek-bar">
+        <div class="seekbar-container" id="seek-bar" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="seekbar-buffer" id="seekbar-buffer"></div>
           <div class="seekbar-played" id="seekbar-played">
             <div class="seekbar-thumb"></div>
@@ -1001,7 +1020,7 @@
       </div>
 
       <div class="action-buttons-row">
-        <button class="icon-btn" id="lock-btn" onclick="lockScreen()">
+        <button class="icon-btn" id="lock-btn" onclick="lockScreen()" aria-label="Lock controls">
           <svg id="lock-icon-svg" viewBox="0 0 24 24"><use href="#ic-lock-open"/></svg>
         </button>
         <button class="icon-btn skip-btn" onclick="skipTime(-10)" aria-label="Back 10 seconds">
@@ -1302,7 +1321,8 @@ function setPos(title, time, duration) {
   if (!time || !duration || !isFinite(time) || !isFinite(duration) || time < 15 || time > duration - 20) {
     delete all[t];
   } else {
-    all[t] = { t: Math.floor(time), d: Math.floor(duration) };
+    delete all[t];
+    all[t] = { t: Math.floor(time), d: Math.floor(duration), u: Date.now() };
     const keys = Object.keys(all);
     if (keys.length > MAX_POSITIONS) {
       keys.slice(0, keys.length - MAX_POSITIONS).forEach((k) => delete all[k]);
@@ -1359,13 +1379,7 @@ window.addEventListener('offline', () => {
 });
 updateOnlineBanner();
 
-let pendingHomeHistory = false;
 window.addEventListener('popstate', (e) => {
-  if (pendingHomeHistory) {
-    pendingHomeHistory = false;
-    history.replaceState({ somu: 'home' }, '');
-    return;
-  }
   const state = e.state;
   const playerActive = $('player-view') && $('player-view').classList.contains('active');
   const detailActive = $('detail-view') && $('detail-view').classList.contains('active');
@@ -1629,6 +1643,9 @@ function stopHeroAutoplay() {
 }
 
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && typeof playingItem !== 'undefined' && playingItem && video.currentTime > 0 && isFinite(video.duration)) {
+    setPos(playingItem.title, video.currentTime, video.duration);
+  }
   if (document.hidden) stopHeroAutoplay();
   else setupHeroAutoplay();
 });
@@ -1642,6 +1659,16 @@ heroEl.addEventListener('touchend', () => {
   clearTimeout(heroPauseTimeout);
   heroPauseTimeout = setTimeout(setupHeroAutoplay, 4000);
 }, { passive: true });
+
+function syncHeroWatchlistButtons() {
+  heroEl.querySelectorAll('[data-act="watchlist"]').forEach((btn) => {
+    const item = allItems[Number(btn.dataset.idx)];
+    if (!item) return;
+    const saved = inWatchlist(item.title);
+    btn.classList.toggle('on', saved);
+    btn.setAttribute('aria-label', saved ? 'Remove from watchlist' : 'Add to watchlist');
+  });
+}
 
 function setSeeAllMode(on) {
   const home = $('home-view');
@@ -1670,7 +1697,7 @@ function renderRows(items) {
     if (!Object.prototype.hasOwnProperty.call(positions, i.title)) return false;
     const pos = positions[i.title];
     return !!pos && Number.isFinite(pos.t) && Number.isFinite(pos.d) && pos.t > 0 && pos.d > 0;
-  });
+  }).sort((a, b) => ((positions[b.title].u || 0) - (positions[a.title].u || 0)));
   if (cont.length) {
     const contSec = document.createElement('section');
     contSec.innerHTML = `
@@ -1855,8 +1882,8 @@ document.addEventListener('click', (e) => {
     } else if (actBtn.dataset.act === 'watchlist') {
       vibrate(15);
       const added = toggleWatchlist(item.title);
-      actBtn.classList.toggle('on', added);
-      actBtn.setAttribute('aria-label', added ? 'Remove from watchlist' : 'Add to watchlist');
+      syncHeroWatchlistButtons();
+      if ($('profile-view').classList.contains('active-tab')) renderProfile();
       toast(added ? t('addedWl') : t('removedWl'));
       if (currentItem && currentItem.title === item.title) syncDetailActions();
     }
@@ -1929,6 +1956,7 @@ function openDetail(item) {
   syncDetailActions();
   detailView.classList.add('active');
   detailView.scrollTop = 0;
+  detailView.querySelector('.detail-panel').scrollTop = 0;
   lockScroll(true);
   if (!(history.state && history.state.somu === 'detail')) history.pushState({ somu: 'detail' }, '');
 }
@@ -1954,9 +1982,13 @@ window.closeDetail = closeDetail;
 
 (function () {
   const dv = $('detail-view');
+  const panel = dv.querySelector('.detail-panel');
+  const sheetMode = window.matchMedia('(max-width: 768px)');
   let startY = 0, dragging = false;
+  dv.addEventListener('click', (e) => { if (e.target === dv) closeDetail(); });
   dv.addEventListener('touchstart', (e) => {
-    if (dv.scrollTop > 4) return;
+    dragging = false;
+    if (!sheetMode.matches || dv.scrollTop > 4 || panel.scrollTop > 4) return;
     startY = e.touches[0].clientY;
     dragging = true;
   }, { passive: true });
@@ -1983,8 +2015,9 @@ $('act-watchlist').addEventListener('click', () => {
   if (!currentItem) return;
   const added = toggleWatchlist(currentItem.title);
   syncDetailActions();
-  renderHero(allItems);
-  toast(added ? 'Added to watchlist' : 'Removed from watchlist');
+  syncHeroWatchlistButtons();
+  if ($('profile-view').classList.contains('active-tab')) renderProfile();
+  toast(added ? t('addedWl') : t('removedWl'));
 });
 $('act-rate').addEventListener('click', () => {
   if (!currentItem) return;
@@ -2082,17 +2115,6 @@ function detachHls() {
   if (hls) { try { hls.destroy(); } catch (_) {} hls = null; }
 }
 
-function mimeTypeForVideoUrl(url) {
-  try {
-    const path = new URL(url).pathname.toLowerCase();
-    if (/\.mp4$/.test(path) || /\.m4v$/.test(path)) return 'video/mp4';
-    if (/\.webm$/.test(path)) return 'video/webm';
-    if (/\.(ogv|ogg)$/.test(path)) return 'video/ogg';
-    if (/\.mov$/.test(path)) return 'video/quicktime';
-  } catch (_) {}
-  return '';
-}
-
 async function attachSource(url, requestId = playbackRequestId) {
   if (requestId !== playbackRequestId) return false;
   detachHls();
@@ -2113,10 +2135,18 @@ async function attachSource(url, requestId = playbackRequestId) {
       if (window.Hls && window.Hls.isSupported()) {
         const instance = new window.Hls({ enableWorker: true, maxBufferLength: 30, xhrSetup: (xhr) => { xhr.withCredentials = false; } });
         hls = instance;
+        let recovered = false;
         instance.on(window.Hls.Events.ERROR, (_, data) => {
-          if (requestId === playbackRequestId && data && data.fatal) {
-            showPlayerError('This stream could not be loaded. Check the link or internet.');
+          if (requestId !== playbackRequestId || !data || !data.fatal) return;
+          if (!recovered && data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+            recovered = true;
+            try { instance.recoverMediaError(); return; } catch (_) {}
           }
+          if (!recovered && data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
+            recovered = true;
+            try { instance.startLoad(); return; } catch (_) {}
+          }
+          showPlayerError('This stream could not be loaded. Check the link or internet.');
         });
         instance.loadSource(safe);
         instance.attachMedia(video);
@@ -2129,15 +2159,7 @@ async function attachSource(url, requestId = playbackRequestId) {
     }
   }
   if (requestId !== playbackRequestId) return false;
-  const mimeType = mimeTypeForVideoUrl(safe);
-  if (mimeType) {
-    const source = document.createElement('source');
-    source.src = safe;
-    source.type = mimeType;
-    video.appendChild(source);
-  } else {
-    video.src = safe;
-  }
+  video.src = safe;
   try { video.load(); } catch (_) {}
   return true;
 }
@@ -2162,8 +2184,11 @@ function playItem(item) {
     toast('Add a video link in video_url');
     showPlayerError('No video link for this title.');
     playingItem = item;
+    $('player-movie-title').textContent = item.title || 'VEERA TV';
     playerView.classList.add('active');
     lockScroll(true);
+    stopHeroAutoplay();
+    if (!(history.state && history.state.somu === 'player')) history.pushState({ somu: 'player' }, '');
     return;
   }
   playingItem = item;
@@ -2198,6 +2223,7 @@ async function openPlayer(url, title) {
   $('player-movie-title').textContent = title || 'VEERA TV';
   playerView.classList.add('active');
   lockScroll(true);
+  stopHeroAutoplay();
   spinner.classList.add('show');
   if (!(history.state && history.state.somu === 'player')) history.pushState({ somu: 'player' }, '');
   enterCinemaMode();
@@ -2257,23 +2283,23 @@ function closePlayer(fromHistory) {
   spinner.classList.remove('show');
   hidePlayerError();
   exitCinemaMode();
-  if ($('detail-view').classList.contains('active')) closeDetail(true);
-  lockScroll(false);
+  lockScroll($('detail-view').classList.contains('active'));
   clearTimeout(controlsTimeout);
   clearTimeout(indicatorTimeout);
   clearTimeout(lockBadgeTimeout);
   isDragging = false;
   isLocked = false;
   playingItem = null;
-  const homeButton = document.querySelectorAll('.nav-item')[1];
-  switchTab('home', homeButton, 1);
-  if (!fromHistory && history.state && history.state.somu === 'player') {
-    pendingHomeHistory = true;
-    history.back();
-  } else {
-    pendingHomeHistory = false;
-    history.replaceState({ somu: 'home' }, '');
+  playerWrapper.classList.remove('locked-active', 'controls-hidden');
+  lockBadge.classList.remove('show');
+  speedDropdown.classList.remove('show');
+  if (currentItem) {
+    const pos = getPos(currentItem.title);
+    $('detail-watch-btn').textContent = pos ? `▶ Resume · ${formatTime(pos.t)}` : '▶ Watch Now';
   }
+  if ($('home-view').classList.contains('active-tab') && activeCategory === 'all' && allItems.length) renderRows(allItems);
+  setupHeroAutoplay();
+  if (!fromHistory && history.state && history.state.somu === 'player') history.back();
 }
 window.closePlayer = closePlayer;
 
@@ -2337,6 +2363,53 @@ function unlockScreen() {
   showControls();
   resetControlsTimer();
 }
+function toggleMute() {
+  if (isLocked) return;
+  video.muted = !video.muted;
+  syncMuteIcon();
+  flash(video.muted ? 'MUTED' : 'SOUND ON');
+  resetControlsTimer();
+}
+function syncMuteIcon() {
+  const btn = $('mute-btn');
+  btn.querySelector('use').setAttribute('href', video.muted ? '#ic-mute' : '#ic-vol');
+  btn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+}
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function toggleFullscreen() {
+  if (isLocked) return;
+  if (isFullscreen()) exitCinemaMode();
+  else enterCinemaMode();
+  resetControlsTimer();
+}
+function syncFullscreenIcon() {
+  const btn = $('fs-btn');
+  btn.querySelector('use').setAttribute('href', isFullscreen() ? '#ic-fs-exit' : '#ic-fs');
+  btn.setAttribute('aria-label', isFullscreen() ? 'Exit fullscreen' : 'Fullscreen');
+}
+document.addEventListener('fullscreenchange', syncFullscreenIcon);
+document.addEventListener('webkitfullscreenchange', syncFullscreenIcon);
+video.addEventListener('volumechange', syncMuteIcon);
+
+document.addEventListener('keydown', (e) => {
+  if (!playerView.classList.contains('active') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.closest('input, select, textarea')) return;
+  if (isLocked && e.key !== 'Escape') return;
+  const k = e.key.toLowerCase();
+  if ((k === ' ' || k === 'enter') && e.target.closest('button')) return;
+  if (k === ' ' || k === 'k') { e.preventDefault(); togglePlayPause(); resetControlsTimer(); }
+  else if (k === 'arrowleft' || k === 'j') { e.preventDefault(); skipTime(-10); }
+  else if (k === 'arrowright' || k === 'l') { e.preventDefault(); skipTime(10); }
+  else if (k === 'arrowup') { e.preventDefault(); video.volume = Math.min(1, video.volume + 0.1); flash(`VOLUME ${Math.round(video.volume * 100)}%`); }
+  else if (k === 'arrowdown') { e.preventDefault(); video.volume = Math.max(0, video.volume - 0.1); flash(`VOLUME ${Math.round(video.volume * 100)}%`); }
+  else if (k === 'm') { e.preventDefault(); toggleMute(); }
+  else if (k === 'f') { e.preventDefault(); toggleFullscreen(); }
+});
+
+window.toggleMute = toggleMute;
+window.toggleFullscreen = toggleFullscreen;
 window.unlockScreen = unlockScreen;
 window.lockScreen = lockScreen;
 window.skipTime = skipTime;
@@ -2432,7 +2505,7 @@ video.addEventListener('ended', () => {
   if (playingItem) setPos(playingItem.title, 0, video.duration || 0);
 });
 video.addEventListener('error', () => {
-  if (!playerView.classList.contains('active') || !video.currentSrc) return;
+  if (!playerView.classList.contains('active') || !video.getAttribute('src') || hls) return;
   const code = video.error && video.error.code;
   let msg = 'Playback error. Please check your internet connection or stream URL.';
   if (code === 2) msg = 'Network error while loading video. Link may be blocked or expired.';
@@ -2510,6 +2583,7 @@ function resetControlsTimer() {
 }
 
 playerWrapper.addEventListener('click', (e) => {
+  if (!e.target.closest('.speed-dropdown') && !e.target.closest('#speed-toggle-btn')) speedDropdown.classList.remove('show');
   if (e.target.closest('.header-section') || e.target.closest('.footer-section') || e.target.closest('.speed-dropdown')) return;
   if (isLocked) {
     lockBadge.classList.add('show');
@@ -2637,7 +2711,7 @@ function bindSettings() {
   const clearWl = $('clear-wl-btn');
   if (clearWl) clearWl.addEventListener('click', () => {
     save(WATCHLIST_KEY, []);
-    renderHero(allItems);
+    syncHeroWatchlistButtons();
     renderProfile();
     if (currentItem) syncDetailActions();
     toast(t('clearedWl'));
