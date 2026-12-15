@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a0911">
+<title>Veera TV Admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 0 1 5.18 10.43l4.45 4.44-1.42 1.42-4.44-4.45A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M15.2 4.3a2 2 0 0 1 2.8 0l1.7 1.7a2 2 0 0 1 0 2.8L9.4 19.1 4 20l.9-5.4zm-8.4 11.3-.4 2 2-.4 8-8-1.6-1.6z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7zm4 2v8h1.5v-8zm2.5 0v8H14v-8z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M12 5a7 7 0 0 1 6.32 4H15v2h7V4h-2v3.1A9 9 0 1 0 21 13h-2a7 7 0 1 1-7-8z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v9.6l3.5-3.5 3 3 4.5-4.5 3 3V6zm3 2.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M5 4h7v2H6v12h6v2H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm11.6 4.4L20.2 12l-3.6 3.6-1.4-1.4 1.2-1.2H10v-2h6.4l-1.2-1.2z"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6h-2V7.4l-7.3 7.3-1.4-1.4L16.6 6H14zM5 6h6v2H6v10h10v-5h2v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/></symbol>
+</svg>
+
+<!-- Loading -->
+<section class="screen center" id="boot-screen" aria-live="polite">
+  <img class="boot-mark" src="/icon-192.png" alt="" width="88" height="88">
+  <p class="boot-text" id="boot-text">Loading Veera TV Admin…</p>
+  <button class="btn btn-ghost" id="boot-retry" type="button" hidden>Try again</button>
+</section>
+
+<!-- Sign in -->
+<section class="screen center" id="signin-screen" hidden>
+  <div class="gate">
+    <div class="gate-brand"><img src="/mark-96.png" alt="" width="44" height="44"><span>Veera TV</span><em>Admin</em></div>
+    <h1>Sign in to manage movies</h1>
+    <p class="gate-sub">Use the Google account that runs Veera TV. Viewers can't open this page.</p>
+    <button class="btn btn-light btn-block" id="google-btn" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true" class="g-logo"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      <span>Continue with Google</span>
+    </button>
+    <div class="divider"><span>or use email</span></div>
+    <form id="email-form" novalidate>
+      <label class="field"><span>Email address</span><input id="email" type="email" autocomplete="email" required maxlength="254"></label>
+      <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" required minlength="6" maxlength="128"></label>
+      <button class="btn btn-primary btn-block" id="email-btn" type="submit">Sign in</button>
+    </form>
+    <button class="link-btn" id="forgot-btn" type="button">Forgot password?</button>
+    <p class="gate-status" id="signin-status" role="status"></p>
+  </div>
+</section>
+
+<!-- Not an admin -->
+<section class="screen center" id="denied-screen" hidden>
+  <div class="gate">
+    <div class="gate-brand"><img src="/mark-96.png" alt="" width="44" height="44"><span>Veera TV</span><em>Admin</em></div>
+    <h1>This account can't manage Veera TV</h1>
+    <p class="gate-sub">You're signed in as <strong id="denied-email"></strong>. Only admin accounts can open this page. If you used email and password, verify the address first or sign in with Google instead.</p>
+    <button class="btn btn-primary btn-block" id="switch-account-btn" type="button">Use another account</button>
+  </div>
+</section>
+
+<!-- App -->
+<div id="app" hidden>
+  <header class="topbar">
+    <div class="brand"><img src="/mark-96.png" alt="" width="32" height="32"><span>Veera TV</span><em>Admin</em></div>
+    <label class="search">
+      <svg aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="search" type="search" placeholder="Search movies" autocomplete="off" aria-label="Search movies" maxlength="80">
+      <kbd>/</kbd>
+    </label>
+    <button class="btn btn-primary" id="add-btn" type="button" aria-keyshortcuts="n">
+      <svg aria-hidden="true"><use href="#i-plus"/></svg><span>Add movie</span>
+    </button>
+    <div class="account">
+      <button class="avatar" id="account-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" aria-label="Account"></button>
+      <div class="menu" id="account-menu" role="menu" hidden>
+        <p class="menu-email" id="account-email"></p>
+        <a class="menu-item" role="menuitem" href="https://veeraplay.in" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-open"/></svg>Open veeraplay.in</a>
+        <button class="menu-item" role="menuitem" type="button" id="signout-btn"><svg aria-hidden="true"><use href="#i-out"/></svg>Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Movies</h1>
+        <p class="sub" id="sync-text">Changes show on veeraplay.in the next time a viewer opens the site.</p>
+      </div>
+      <button class="btn btn-ghost" id="refresh-btn" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs" role="tablist" aria-label="Show movies" id="filter-tabs">
+        <button role="tab" type="button" data-filter="all" aria-selected="true">All <b data-count="all">0</b></button>
+        <button role="tab" type="button" data-filter="published" aria-selected="false">On site <b data-count="published">0</b></button>
+        <button role="tab" type="button" data-filter="hidden" aria-selected="false">Hidden <b data-count="hidden">0</b></button>
+        <button role="tab" type="button" data-filter="featured" aria-selected="false">In banner <b data-count="featured">0</b></button>
+        <button role="tab" type="button" data-filter="noposter" aria-selected="false">No poster <b data-count="noposter">0</b></button>
+      </div>
+      <div class="selects">
+        <label class="select"><span class="sr">Category</span>
+          <select id="category-filter"><option value="">All categories</option></select>
+        </label>
+        <label class="select"><span class="sr">Sort</span>
+          <select id="sort">
+            <option value="order">Site order</option>
+            <option value="title">Title A–Z</option>
+            <option value="year">Newest first</option>
+            <option value="updated">Recently edited</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="list-head" aria-hidden="true">
+      <span></span><span>Movie</span><span>Year</span><span>Rating</span><span>Order</span><span>Banner</span><span>On site</span><span></span>
+    </div>
+    <div class="list" id="list" aria-live="polite"></div>
+  </main>
+</div>
+
+<!-- Add / edit -->
+<dialog class="drawer" id="editor" aria-labelledby="editor-title">
+  <form id="editor-form" method="dialog" novalidate>
+    <header class="drawer-head">
+      <h2 id="editor-title">Add movie</h2>
+      <button class="icon-btn" type="button" id="editor-close" aria-label="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <div class="drawer-body">
+      <section class="group">
+        <h3>Basics</h3>
+        <label class="field"><span>Title <i>required</i></span><input name="title" required maxlength="200" autocomplete="off"></label>
+        <p class="hint" id="rename-hint" hidden>Viewers' watchlist and resume points are linked to the title. Renaming resets them for this movie.</p>
+        <div class="row-3">
+          <label class="field"><span>Year</span><input name="year" inputmode="numeric" maxlength="4" placeholder="2024" autocomplete="off"></label>
+          <label class="field"><span>Duration</span><input name="duration" maxlength="20" placeholder="2h 44m" autocomplete="off"></label>
+          <label class="field"><span>IMDb rating</span><input name="rating" inputmode="decimal" maxlength="4" placeholder="8.4" autocomplete="off"></label>
+        </div>
+        <div class="row-3">
+          <label class="field"><span>Certificate</span><input name="certification" maxlength="10" list="cert-options" placeholder="UA" autocomplete="off"></label>
+          <label class="field"><span>Language</span><input name="languages" maxlength="80" list="language-options" placeholder="TAMIL" autocomplete="off"></label>
+          <label class="field"><span>Quality badge</span><input name="badge" maxlength="40" list="badge-options" placeholder="4K" autocomplete="off"></label>
+        </div>
+      </section>
+
+      <section class="group">
+        <h3>Where it shows</h3>
+        <label class="field"><span>Categories</span><input name="category" maxlength="120" placeholder="ACTION, THRILLER" autocomplete="off"></label>
+        <p class="hint">Separate categories with commas. Each category becomes a row on the home page.</p>
+        <div class="cat-suggest" id="cat-suggest" aria-label="Existing categories"></div>
+        <label class="field"><span>Genres</span><input name="genres" maxlength="120" placeholder="Action | Thriller | Drama" autocomplete="off"></label>
+        <label class="field"><span>Description <i id="desc-count">0 / 2000</i></span><textarea name="description" rows="4" maxlength="2000"></textarea></label>
+      </section>
+
+      <section class="group">
+        <h3>Artwork</h3>
+        <p class="hint">Paste https:// image links. The preview loads here, exactly as viewers will get it.</p>
+        <div class="art-grid">
+          <div class="art" data-art="poster_url">
+            <div class="art-frame poster"><span class="art-empty"><svg aria-hidden="true"><use href="#i-image"/></svg>Poster</span><img alt="Poster preview" hidden></div>
+            <label class="field"><span>Poster link</span><input name="poster_url" type="url" maxlength="2048" placeholder="https://…" autocomplete="off"></label>
+          </div>
+          <div class="art wide" data-art="banner_url">
+            <div class="art-frame banner"><span class="art-empty"><svg aria-hidden="true"><use href="#i-image"/></svg>Banner</span><img alt="Banner preview" hidden></div>
+            <label class="field"><span>Banner link</span><input name="banner_url" type="url" maxlength="2048" placeholder="https://…" autocomplete="off"></label>
+          </div>
+          <div class="art wide" data-art="title_png_url">
+            <div class="art-frame logo"><span class="art-empty"><svg aria-hidden="true"><use href="#i-image"/></svg>Title logo</span><img alt="Title logo preview" hidden></div>
+            <label class="field"><span>Title logo link (transparent PNG)</span><input name="title_png_url" type="url" maxlength="2048" placeholder="https://…" autocomplete="off"></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h3>Visibility</h3>
+        <label class="toggle-row"><span><b>Show on veeraplay.in</b><small>Hidden movies stay here but viewers don't see them.</small></span><input type="checkbox" name="is_published" class="switch"></label>
+        <label class="toggle-row"><span><b>Show in the home banner</b><small>Banner movies rotate at the top of the home page.</small></span><input type="checkbox" name="is_featured" class="switch"></label>
+        <label class="field narrow"><span>Order</span><input name="sort_order" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+        <p class="hint">Lower numbers come first on the site.</p>
+      </section>
+      <p class="form-error" id="form-error" role="alert"></p>
+    </div>
+    <footer class="drawer-foot">
+      <button class="btn btn-danger-ghost" type="button" id="delete-btn" hidden><svg aria-hidden="true"><use href="#i-trash"/></svg><span>Delete</span></button>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost" type="button" id="cancel-btn">Cancel</button>
+      <button class="btn btn-primary" type="submit" id="save-btn">Add movie</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Confirm -->
+<dialog class="confirm" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="confirm-actions">
+    <button class="btn btn-ghost" type="button" id="confirm-no"></button>
+    <button class="btn btn-danger" type="button" id="confirm-yes"></button>
+  </div>
+</dialog>
+
+<datalist id="cert-options"><option value="U"><option value="UA"><option value="UA 13+"><option value="UA 16+"><option value="A"></datalist>
+<datalist id="language-options"><option value="TAMIL"><option value="TELUGU"><option value="MALAYALAM"><option value="KANNADA"><option value="HINDI"><option value="ENGLISH"></datalist>
+<datalist id="badge-options"><option value="4K"><option value="HD"></datalist>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>
