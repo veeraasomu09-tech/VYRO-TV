@@ -1,6 +1,7 @@
 // Veera TV Admin — movie details CMS on admin.veeraplay.in.
 // Access is enforced by Supabase row-level security: only verified Firebase
 // accounts listed in private.admins can insert, update or delete titles.
+import { mountLinkManager, unmountLinkManager } from '/link-manager.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signOut,
@@ -243,12 +244,22 @@ function startApp(user) {
   $('account-btn').textContent = (email || user.displayName || 'A').trim().charAt(0).toUpperCase();
   $('account-email').textContent = email ? `Signed in as ${email}` : 'Signed in';
   show('app');
+  const linkRoute = location.pathname === '/link-manager' || location.pathname === '/link-manager/';
+  $('movies-main').hidden = linkRoute;
+  $('link-manager').hidden = !linkRoute;
+  $('search').closest('label').hidden = linkRoute;
+  $('add-btn').hidden = linkRoute;
+  if (linkRoute) {
+    mountLinkManager(user.uid);
+    return;
+  }
   if (!state.started) {
     state.started = true;
     loadTitles();
   }
 }
 function stopApp() {
+  unmountLinkManager();
   state.started = false;
   state.titles = [];
   state.loadedAt = 0;
@@ -805,7 +816,7 @@ $('signout-btn').addEventListener('click', async () => {
 
 /* ========== Keyboard ========== */
 document.addEventListener('keydown', (e) => {
-  if (screens.app.hidden || editor.open || $('confirm').open) return;
+  if (screens.app.hidden || !$('link-manager').hidden || editor.open || $('confirm').open) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const typing = e.target.closest('input, textarea, select, [contenteditable="true"]');
   if (typing) return;
