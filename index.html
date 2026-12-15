@@ -797,6 +797,31 @@
     .hero-slide, .skeleton-hero { width: min(70vw, calc((100vh - 60px) * 1.7778)); }
   }
 
+  /* Cinematic featured banner — scoped to the home carousel. */
+  .hero-slide { isolation:isolate; background-image:none; }
+  .hero-art, .hero-trailer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .hero-art { background-size:cover; background-position:center; background-color:var(--dust); z-index:0; transform:scale(1.01); }
+  .hero-trailer { object-fit:cover; z-index:1; opacity:0; transition:opacity .8s ease; }
+  .hero-trailer.is-playing { opacity:1; }
+  .hero-slide::after { z-index:2; background:linear-gradient(0deg,rgba(10,9,17,.97),rgba(10,9,17,.58) 31%,transparent 74%),linear-gradient(90deg,rgba(10,9,17,.42),transparent 70%); }
+  .hero-slide.is-current .hero-art:not(.img-loading) { animation:hero-drift 14s cubic-bezier(.2,.6,.4,1) both; }
+  .hero-slide.is-current .hero-content { animation:hero-reveal .72s var(--ease) both; }
+  .hero-slide.is-current .hero-side-actions { animation:hero-reveal .86s var(--ease) both; }
+  @keyframes hero-drift { from{transform:scale(1.01)} to{transform:scale(1.09) translate(-.6%,.35%)} }
+  @keyframes hero-reveal { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+  .hero-preview-label { position:absolute; right:14px; top:14px; z-index:3; background:rgba(10,9,17,.68); border:1px solid var(--line-strong); border-radius:999px; padding:6px 10px; color:#fff; font-size:10px; font-weight:800; letter-spacing:.12em; opacity:0; transition:opacity .3s ease; pointer-events:none; }
+  .hero-slide.has-preview .hero-preview-label { opacity:1; }
+  .hero-controls { display:flex; align-items:center; justify-content:center; gap:9px; margin:-7px 16px 12px; min-height:26px; }
+  .hero-controls[hidden] { display:none; }
+  .hero-dots { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; }
+  .hero-dot { border:0; background:transparent; padding:7px 2px; cursor:pointer; }
+  .hero-dot::before { content:''; display:block; width:7px; height:6px; border-radius:999px; background:rgba(236,235,250,.32); transition:width .35s var(--ease),background .35s ease; }
+  .hero-dot[aria-current="true"]::before { width:25px; background:var(--orbit); }
+  .hero-pause { color:var(--frost); border:1px solid var(--line-strong); background:var(--dust); border-radius:999px; min-width:32px; height:30px; padding:0 9px; font:700 11px var(--font-body); cursor:pointer; }
+  .hero-count { font-size:11px; color:var(--mist); font-variant-numeric:tabular-nums; }
+  @media(min-width:769px) {
+    .hero-slide::after { background:linear-gradient(90deg,rgba(10,9,17,.84),rgba(10,9,17,.26) 52%,transparent 80%),linear-gradient(0deg,rgba(10,9,17,.93),transparent 63%); }
+  }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -840,6 +865,11 @@
   <section class="hero">
     <div class="hero-head"><h2 data-i18n="forYou">For You</h2></div>
     <div class="hero-stage" id="hero" aria-label="Featured titles"></div>
+    <div class="hero-controls" id="hero-controls" hidden>
+      <span class="hero-count" id="hero-count"></span>
+      <div class="hero-dots" id="hero-dots" role="group" aria-label="Choose featured title"></div>
+      <button class="hero-pause" id="hero-pause" type="button" aria-label="Pause featured previews">Pause</button>
+    </div>
   </section>
 
   <div class="chips" role="tablist" aria-label="Categories">
@@ -1564,6 +1594,7 @@ function normalizeRow(row, index) {
       'mp4_url', 'mp4 url', 'mp4url', 'movie_url', 'movie link', 'media_url',
       'stream_url', 'stream url', 'url', 'link'
     )),
+    trailer_url: normalizeTrailerUrl(pick('trailer_url', 'preview_url')),
     is_featured: TRUTHY.test(String(pick('is_featured', 'featured') || ''))
   };
 }
@@ -1702,6 +1733,15 @@ function cardHTML(item) {
     </div>`;
 }
 
+// A preview is always a separately supplied, authorized HTTPS trailer, never the main movie URL.
+function normalizeTrailerUrl(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  try {
+    const url = new URL(raw.trim());
+    if (url.protocol !== 'https:' || url.username || url.password) return '';
+    return url.href;
+  } catch { return ''; }
+}
 function pickBannerItems(items) {
   const withArt = items.filter((it) => it.bannerUrl || it.poster_url);
   const featured = withArt.filter((it) => it.is_featured);
@@ -1712,13 +1752,20 @@ function pickBannerItems(items) {
 let heroAutoplayTimer = null;
 let heroSlideCount = 0;
 let heroLoopResetTimer = null;
+let heroPreviewTimer = null, heroPreviewStop = null, heroPreviewVideo = null;
+let heroPausedByUser = false, heroInView = false, heroActiveSlide = null;
+const heroReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function renderHero(items) {
   const slides = pickBannerItems(items);
+  stopHeroPreview(); heroActiveSlide = null;
+  clearTimeout(heroPauseTimeout);
   clearInterval(heroAutoplayTimer);
   heroAutoplayTimer = null;
   clearTimeout(heroLoopResetTimer);
   heroSlideCount = slides.length;
+  $('hero-controls').hidden = !slides.length;
+  $('hero-dots').replaceChildren();
   if (!slides.length) {
     heroEl.innerHTML = '<div class="error-msg" style="padding-top:120px;">No banner titles available.</div>';
     return;
@@ -1738,7 +1785,9 @@ function renderHero(items) {
     const badgeHTML = b ? `<div class="hero-topbadge${b.className}"><span>${b.icon}</span>${esc(b.text)}</div>` : '';
     const saved = inWatchlist(item.title);
     return `
-      <div class="hero-slide img-loading" data-open-idx="${item._i}" ${bgUrl ? `data-bg="${esc(bgUrl)}"` : ''} role="button" tabindex="0" aria-label="${esc(item.title)}">
+      <div class="hero-slide" data-open-idx="${item._i}" role="button" tabindex="0" aria-label="${esc(item.title)}">
+        <div class="hero-art${bgUrl ? ' img-loading' : ''}" ${bgUrl ? `data-bg="${esc(bgUrl)}"` : ''} aria-hidden="true"></div>
+        <span class="hero-preview-label">PREVIEW · MUTED</span>
         ${badgeHTML}
         <div class="hero-wordmark">VEERA TV</div>
         <div class="hero-content">
@@ -1763,6 +1812,8 @@ function renderHero(items) {
     loopSlide.dataset.loopClone = 'true';
     heroEl.appendChild(loopSlide);
   }
+  heroEl.scrollLeft = 0;
+  buildHeroDots();
   bindLazyImages();
   setupHeroAutoplay();
 }
@@ -1782,31 +1833,113 @@ function normalizeHeroLoopPosition() {
   if (visibleIndex >= heroSlideCount) heroEl.scrollLeft = 0;
 }
 
+function heroCanAnimate() {
+  return isAutoplayOn() && !heroPausedByUser && !heroReducedMotion.matches &&
+    !document.hidden && heroInView && $('home-view').classList.contains('active-tab') &&
+    !$('home-view').classList.contains('home-view-seeall') &&
+    !$('player-view').classList.contains('active') && !$('detail-view').classList.contains('active');
+}
+function stopHeroPreview() {
+  clearTimeout(heroPreviewTimer); clearTimeout(heroPreviewStop);
+  heroPreviewTimer = heroPreviewStop = null;
+  if (heroPreviewVideo) {
+    const v = heroPreviewVideo; heroPreviewVideo = null;
+    v.closest('.hero-slide')?.classList.remove('has-preview');
+    v.pause(); v.removeAttribute('src'); v.load(); v.remove();
+  }
+}
+function activeHeroIndex() {
+  const step = heroSlideOffset();
+  return heroSlideCount && step ? Math.max(0, Math.min(heroSlideCount, Math.round(heroEl.scrollLeft / step))) : 0;
+}
+function updateHeroSelection() {
+  const index = activeHeroIndex();
+  const active = heroEl.children[index];
+  const changed = active !== heroActiveSlide;
+  if (changed) {
+    stopHeroPreview();
+    heroActiveSlide?.classList.remove('is-current');
+    heroActiveSlide = active;
+    if (heroCanAnimate()) active?.classList.add('is-current');
+  }
+  const actual = heroSlideCount ? index % heroSlideCount : 0;
+  $('hero-count').textContent = heroSlideCount ? String(actual + 1).padStart(2,'0')+' / '+String(heroSlideCount).padStart(2,'0') : '';
+  [...$('hero-dots').children].forEach((dot,i)=>dot.setAttribute('aria-current',String(i===actual)));
+  return active;
+}
+function buildHeroDots() {
+  const dots = $('hero-dots');
+  for(let i=0;i<heroSlideCount;i++){
+    const dot=document.createElement('button'); dot.type='button';dot.className='hero-dot';
+    dot.setAttribute('aria-label','Featured title '+(i+1));
+    dot.addEventListener('click',()=>{
+      stopHeroAutoplay();
+      heroEl.scrollTo({left:i*heroSlideOffset(),behavior:heroReducedMotion.matches?'auto':'smooth'});
+      clearTimeout(heroPauseTimeout);heroPauseTimeout=setTimeout(setupHeroAutoplay,1000);
+    });
+    dots.append(dot);
+  }
+  updateHeroSelection();
+}
+function scheduleHeroPreview() {
+  const slide=updateHeroSelection();
+  if(!slide||!heroCanAnimate()||navigator.connection?.saveData||heroPreviewTimer||heroPreviewVideo)return;
+  slide.classList.add('is-current');
+  const item=allItems[Number(slide.dataset.openIdx)];
+  if(!item?.trailer_url||item.trailer_url===item.video_url)return;
+  heroPreviewTimer=setTimeout(()=>{
+    heroPreviewTimer=null;
+    if(!heroCanAnimate()||heroActiveSlide!==slide||!slide.isConnected)return;
+    const v=document.createElement('video');
+    heroPreviewVideo=v;v.className='hero-trailer';v.muted=true;v.defaultMuted=true;v.playsInline=true;
+    v.preload='none';v.setAttribute('aria-hidden','true');v.disablePictureInPicture=true;
+    const fallback=()=>{if(heroPreviewVideo===v)stopHeroPreview();};
+    v.addEventListener('error',fallback,{once:true});v.addEventListener('ended',fallback,{once:true});
+    v.addEventListener('playing',()=>{
+      if(heroPreviewVideo!==v||!heroCanAnimate())return fallback();
+      v.classList.add('is-playing');slide.classList.add('has-preview');
+    },{once:true});
+    slide.append(v);v.src=item.trailer_url;
+    heroPreviewStop=setTimeout(fallback,8500);
+    const playing=v.play();if(playing?.catch)playing.catch(fallback);
+  },2500);
+}
 heroEl.addEventListener('scroll', () => {
+  stopHeroPreview();
+  updateHeroSelection();
   clearTimeout(heroLoopResetTimer);
-  heroLoopResetTimer = setTimeout(normalizeHeroLoopPosition, 180);
-}, { passive: true });
-
+  heroLoopResetTimer=setTimeout(()=>{normalizeHeroLoopPosition();scheduleHeroPreview();},220);
+}, { passive:true });
 function setupHeroAutoplay() {
-  clearInterval(heroAutoplayTimer);
-  heroAutoplayTimer = null;
-  if (!isAutoplayOn() || heroSlideCount <= 1 || document.hidden ||
-      !$('home-view').classList.contains('active-tab') ||
-      $('player-view').classList.contains('active') ||
-      $('detail-view').classList.contains('active')) return;
-  heroAutoplayTimer = setInterval(() => {
-    if (document.hidden || $('player-view').classList.contains('active') || $('detail-view').classList.contains('active')) return;
-    const step = heroSlideOffset();
-    if (!step) return;
-    const currentIdx = Math.min(heroSlideCount - 1, Math.round(heroEl.scrollLeft / step));
-    heroEl.scrollTo({ left: (currentIdx + 1) * step, behavior: 'smooth' });
-  }, 5000);
+  clearInterval(heroAutoplayTimer); heroAutoplayTimer=null;
+  updateHeroSelection();
+  if (!heroCanAnimate()) { stopHeroPreview(); heroActiveSlide?.classList.remove('is-current'); return; }
+  heroActiveSlide?.classList.add('is-current');
+  scheduleHeroPreview();
+  if(heroSlideCount<=1)return;
+  heroAutoplayTimer=setInterval(()=>{
+    if(!heroCanAnimate())return;
+    const step=heroSlideOffset(); if(!step)return;
+    const currentIdx=Math.min(heroSlideCount-1,activeHeroIndex());
+    stopHeroPreview();
+    heroEl.scrollTo({left:(currentIdx+1)*step,behavior:'smooth'});
+  },12000);
 }
-
 function stopHeroAutoplay() {
-  clearInterval(heroAutoplayTimer);
-  heroAutoplayTimer = null;
+  clearInterval(heroAutoplayTimer);heroAutoplayTimer=null;
+  stopHeroPreview();heroActiveSlide?.classList.remove('is-current');
 }
+$('hero-pause').addEventListener('click',()=>{
+  heroPausedByUser=!heroPausedByUser;
+  $('hero-pause').textContent=heroPausedByUser?'Resume':'Pause';
+  $('hero-pause').setAttribute('aria-label',heroPausedByUser?'Resume featured previews':'Pause featured previews');
+  if(heroPausedByUser)stopHeroAutoplay();else setupHeroAutoplay();
+});
+new IntersectionObserver(entries=>{
+  heroInView=entries[0].isIntersecting && entries[0].intersectionRatio>=.35;
+  if(heroInView)setupHeroAutoplay();else stopHeroAutoplay();
+},{threshold:[0,.35]}).observe(heroEl);
+heroReducedMotion.addEventListener?.('change',setupHeroAutoplay);
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && typeof playingItem !== 'undefined' && playingItem && video.currentTime > 0 && isFinite(video.duration)) {
@@ -1818,8 +1951,7 @@ document.addEventListener('visibilitychange', () => {
 
 let heroPauseTimeout;
 heroEl.addEventListener('touchstart', () => {
-  clearInterval(heroAutoplayTimer);
-  heroAutoplayTimer = null;
+  stopHeroAutoplay();
 }, { passive: true });
 heroEl.addEventListener('touchend', () => {
   clearTimeout(heroPauseTimeout);
@@ -1839,6 +1971,7 @@ function syncHeroWatchlistButtons() {
 function setSeeAllMode(on) {
   const home = $('home-view');
   if (home) home.classList.toggle('home-view-seeall', !!on);
+  if(on) stopHeroAutoplay(); else setupHeroAutoplay();
 }
 
 function renderRows(items) {
@@ -2258,6 +2391,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function openDetail(item) {
+  stopHeroAutoplay();
   currentItem = item;
   const detailView = $('detail-view');
   const bannerEl = $('detail-banner');
@@ -2338,6 +2472,7 @@ function closeDetail(silent) {
   detailReturnFocus = null;
   if (!$('player-view').classList.contains('active')) lockScroll(false);
   currentItem = null;
+  setupHeroAutoplay();
   if (!silent && history.state && history.state.somu === 'detail') history.back();
 }
 window.closeDetail = closeDetail;
@@ -2984,6 +3119,7 @@ $('gesture-left').addEventListener('click', (e) => handleDoubleTap(e, 'left'));
 $('gesture-right').addEventListener('click', (e) => handleDoubleTap(e, 'right'));
 
 function showSkeletons() {
+  stopHeroAutoplay(); heroActiveSlide=null; heroSlideCount=0; $('hero-controls').hidden=true;
   heroEl.innerHTML = `
     <div class="skeleton skeleton-hero"></div>
     <div class="skeleton skeleton-hero"></div>`;
