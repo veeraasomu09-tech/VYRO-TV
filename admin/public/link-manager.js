@@ -15,61 +15,69 @@ function status(x,now=Date.now()){
  return x.end-now<=86400000?'Expiring soon':'Active';
 }
 function parseExpiry(raw){const u=new URL(raw.trim());if(u.protocol!=='https:'||u.username||u.password)throw Error('Enter a valid HTTPS URL.');return {...expiryFromParams(u.searchParams.getAll('X-Amz-Date'),u.searchParams.getAll('X-Amz-Expires')),host:u.hostname};}
+
 const el=id=>document.getElementById(id);
 const fmt=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'medium'});
-let records=[],key=null,filter='All',timer=null,controller=null;
+let records=[],filter='All',timer=null,refreshTimer=null,controller=null;
 function time(t){return t===null?'Unknown':fmt.format(new Date(t))+' IST';}
-function duration(ms){const s=Math.max(0,Math.floor(ms/1000));return [Math.floor(s/86400)+'d',Math.floor(s/3600)%24+'h',Math.floor(s/60)%60+'m',s%60+'s'].join(' ');}
-function details(x,now){return 'Signed: '+time(x.start)+'\nExpires: '+time(x.end)+(x.end===null?'':'\nValidity: '+duration(x.end-x.start)+'\n'+(now>=x.end?'Expired '+duration(now-x.end)+' ago':duration(x.end-now)+' remaining'));}
+function duration(ms){const s=Math.max(0,Math.ceil(ms/1000));return [Math.floor(s/86400)+'d',Math.floor(s/3600)%24+'h',Math.floor(s/60)%60+'m',s%60+'s'].join(' ');}
+function details(x,now){
+ if(x.kind==='Missing URL')return 'No saved video URL.';
+ if(x.kind==='Invalid URL')return 'Invalid HTTPS URL or signing parameters.';
+ if(x.end===null)return 'No supported expiry metadata in this URL.';
+ return 'Signed: '+time(x.start)+'\nExpires: '+time(x.end)+'\nValidity: '+duration(x.end-x.start)+'\n'+(now>=x.end?'Expired '+duration(now-x.end)+' ago':now<x.start?'Starts in '+duration(x.start-now):duration(x.end-now)+' remaining');
+}
+function rowStatus(x,now){return x.kind||status(x,now);}
 export function describeExpiry(input){
  if(!input.trim())return 'Paste a link to calculate its expiry.';
  try{const x=parseExpiry(input);return status(x)+'\n'+details(x,Date.now());}catch(e){return e.message;}
 }
-function preview(){el('lm-preview').textContent=describeExpiry(el('lm-url').value);}
-const storageKey=uid=>'veera.expiry.metadata.v1:'+uid;
-function readEntries(uid){
- if(!uid)return [];
- const saved=JSON.parse(localStorage.getItem(storageKey(uid))||'[]');
- return Array.isArray(saved)?saved.filter(r=>r&&typeof r.id==='string'&&typeof r.name==='string'&&typeof r.host==='string'&&((r.start===null&&r.end===null)||(Number.isFinite(r.start)&&Number.isFinite(r.end)&&r.end>r.start))):[];
+function recordFor(row){
+ const id=String(row.id),name=String(row.title||'Untitled');
+ const raw=typeof row.video_url==='string'?row.video_url.trim():'';
+ if(!raw)return {id,name,host:'',start:null,end:null,kind:'Missing URL'};
+ try{return {id,name,...parseExpiry(raw)};}catch{return {id,name,host:'',start:null,end:null,kind:'Invalid URL'};}
 }
-export function isTrackedAsset(uid,id){try{return readEntries(uid).some(r=>r.id==='title:'+id);}catch{return false;}}
-export function rememberAsset(uid,id,name,url,enabled){
- if(!uid||id==null)return;
- const rid='title:'+id, existing=readEntries(uid);
- if(!enabled&&!existing.some(r=>r.id===rid))return;
- const next=existing.filter(r=>r.id!==rid);
- if(enabled&&url.trim()){
-   const meta=parseExpiry(url);
-   next.push({id:rid,name:String(name),...meta});
- }
- localStorage.setItem(storageKey(uid),JSON.stringify(next));
-}
-function save(next){try{localStorage.setItem(key,JSON.stringify(next));records=next;return true;}catch{el('lm-message').textContent='Browser storage is unavailable. Changes were not saved.';return false;}}
 function node(tag,text,cls){const e=document.createElement(tag);if(text!==null)e.textContent=text;if(cls)e.className=cls;return e;}
+const groups=['All','Active','Expiring soon','Expired','Not yet valid','Unknown','Invalid URL','Missing URL'];
 function render(){
- const now=Date.now(),groups=['All','Active','Expiring soon','Expired','Not yet valid','Unknown'];
- const stats=el('lm-stats'),list=el('lm-list'),q=el('lm-search').value.trim().toLowerCase();
- const counts=groups.map(g=>g==='All'?records.length:records.filter(r=>status(r,now)===g).length);
+ const now=Date.now(),stats=el('lm-stats'),list=el('lm-list'),q=el('lm-search').value.trim().toLowerCase();
  if(!stats.children.length){groups.forEach(g=>{const b=node('button',null,'lm-stat');b.type='button';b.append(node('span',g),node('strong','0'));b.addEventListener('click',()=>{filter=g;render();});stats.append(b);});}
- groups.forEach((g,i)=>{const b=stats.children[i];b.setAttribute('aria-pressed',String(filter===g));b.lastChild.textContent=String(counts[i]);});
- const shown=records.filter(r=>(filter==='All'||status(r,now)===filter)&&r.name.toLowerCase().includes(q)).sort((a,b)=>(a.end??Infinity)-(b.end??Infinity));
- const ids=JSON.stringify(shown.map(r=>[r.id,r.name,r.host,r.start,r.end]));
- if(list.dataset.ids!==ids||(!shown.length&&!list.children.length)){
-  list.dataset.ids=ids;list.replaceChildren();
-  if(!shown.length)list.append(node('p','No matching saved links.','hint'));
-  for(const r of shown){const row=node('article',null,'lm-row'),body=node('div',null),title=node('strong',r.name),meta=node('p',r.host),state=node('p','','lm-status'),d=node('p',''),remove=node('button','Remove','btn btn-ghost');state.dataset.part='status';d.dataset.part='details';remove.type='button';remove.addEventListener('click',()=>{if(window.confirm('Remove this saved expiry record?')&&save(records.filter(x=>x.id!==r.id)))render();});body.append(title,meta,state,d);row.append(body,remove);list.append(row);}
+ const counts=Object.fromEntries(groups.map(g=>[g,0]));counts.All=records.length;for(const r of records)counts[rowStatus(r,now)]++;
+ groups.forEach((g,i)=>{const b=stats.children[i];b.setAttribute('aria-pressed',String(filter===g));b.lastChild.textContent=String(counts[g]);});
+ const shown=records.filter(r=>(filter==='All'||rowStatus(r,now)===filter)&&r.name.toLowerCase().includes(q)).sort((a,b)=>(a.end??Infinity)-(b.end??Infinity)||a.name.localeCompare(b.name));
+ const ids=JSON.stringify(shown.map(r=>[r.id,r.name,r.host,r.start,r.end,r.kind]));
+ if(list.dataset.ids!==ids||!list.children.length){
+   list.dataset.ids=ids;list.replaceChildren();
+   if(!shown.length)list.append(node('p','No matching video links.','hint'));
+   for(const r of shown){
+     const row=node('article',null,'lm-row'),body=node('div',null),title=node('strong',r.name),state=node('p','','lm-status'),d=node('p','');
+     state.dataset.part='status';d.dataset.part='details';body.append(title);if(r.host)body.append(node('p',r.host));body.append(state,d);row.append(body);list.append(row);
+   }
  }
- shown.forEach((r,i)=>{const row=list.children[i];row.dataset.status=status(r,now);row.querySelector('[data-part="status"]').textContent=status(r,now);row.querySelector('[data-part="details"]').textContent=details(r,now);});
- preview();
+ shown.forEach((r,i)=>{const row=list.children[i];row.dataset.status=rowStatus(r,now);row.querySelector('[data-part="status"]').textContent=rowStatus(r,now);row.querySelector('[data-part="details"]').textContent=details(r,now);});
 }
-export function mountLinkManager(uid){
- unmountLinkManager();key='veera.expiry.metadata.v1:'+uid;filter='All';controller=new AbortController();const opt={signal:controller.signal};
- try{records=readEntries(uid);}catch{records=[];el('lm-message').textContent='Could not read saved metadata.';}
- el('lm-url').addEventListener('input',preview,opt);el('lm-search').addEventListener('input',render,opt);
- el('lm-form').addEventListener('submit',event=>{event.preventDefault();try{const name=el('lm-name').value.trim();if(!name)throw Error('Enter an asset name.');const x=parseExpiry(el('lm-url').value);const entry={id:crypto.randomUUID(),name,...x};if(!save([...records,entry]))return;el('lm-form').reset();filter='All';el('lm-search').value='';el('lm-message').textContent='Expiry metadata saved.';render();}catch(e){el('lm-message').textContent=e.message;}},opt);
- render();timer=setInterval(render,1000);
+export function mountLinkManager(loadRows){
+ unmountLinkManager();filter='All';controller=new AbortController();const session=controller,opt={signal:session.signal};
+ let loading=false,loaded=false;
+ async function refresh(){
+   if(loading||session.signal.aborted)return;
+   loading=true;el('lm-refresh').disabled=true;el('lm-message').textContent=loaded?'Refreshing saved links…':'Loading saved video links…';
+   try{
+     const rows=await loadRows();
+     if(session.signal.aborted)return;
+     records=rows.map(recordFor);loaded=true;render();
+     el('lm-message').textContent=records.length+' database records · Last synced '+time(Date.now());
+   }catch{
+     if(!session.signal.aborted)el('lm-message').textContent=loaded?'Refresh failed. Showing last successful results.':'Could not load saved video links. Use Refresh to retry.';
+   }finally{loading=false;if(!session.signal.aborted)el('lm-refresh').disabled=false;}
+ }
+ el('lm-refresh').addEventListener('click',refresh,opt);el('lm-search').addEventListener('input',render,opt);
+ window.addEventListener('focus',refresh,opt);
+ render();refresh();timer=setInterval(render,1000);refreshTimer=setInterval(refresh,30000);
 }
 export function unmountLinkManager(){
- if(timer!==null)clearInterval(timer);timer=null;controller?.abort();controller=null;records=[];key=null;
- if(el('lm-form')){el('lm-form').reset();el('lm-search').value='';el('lm-message').textContent='';el('lm-list').replaceChildren();delete el('lm-list').dataset.ids;el('lm-stats').replaceChildren();el('lm-preview').textContent='Paste a link to calculate its expiry.';}
+ if(timer!==null)clearInterval(timer);if(refreshTimer!==null)clearInterval(refreshTimer);timer=null;refreshTimer=null;
+ controller?.abort();controller=null;records=[];
+ if(el('lm-list')){el('lm-search').value='';el('lm-message').textContent='';el('lm-refresh').disabled=false;el('lm-list').replaceChildren();delete el('lm-list').dataset.ids;el('lm-stats').replaceChildren();}
 }

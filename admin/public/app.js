@@ -1,7 +1,7 @@
 // Veera TV Admin — movie details CMS on admin.veeraplay.in.
 // Access is enforced by Supabase row-level security: only verified Firebase
 // accounts listed in private.admins can insert, update or delete titles.
-import { mountLinkManager, unmountLinkManager, describeExpiry, isTrackedAsset, rememberAsset } from '/link-manager.js';
+import { mountLinkManager, unmountLinkManager, describeExpiry } from '/link-manager.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signOut,
@@ -250,7 +250,19 @@ function startApp(user) {
   $('search').closest('label').hidden = linkRoute;
   $('add-btn').hidden = linkRoute;
   if (linkRoute) {
-    mountLinkManager(user.uid);
+    mountLinkManager(async () => {
+      const rows = [];
+      // Read all rows in stable ID order, respecting the server's row limit.
+      for (let offset = 0;;) {
+        if (auth.currentUser?.uid !== user.uid) throw new Error('Session ended.');
+        const page = await api('/rest/v1/titles?select=id,title,video_url&order=id.asc&limit=500&offset=' + offset);
+        if (!Array.isArray(page)) throw new Error('Could not read video links.');
+        if (!page.length) break;
+        rows.push(...page);
+        offset += page.length;
+      }
+      return rows;
+    });
     return;
   }
   if (!state.started) {
@@ -565,7 +577,6 @@ function openEditor(item) {
   clearErrors();
   $('form-error').textContent = '';
   TEXT_FIELDS.forEach((name) => { F[name].value = item ? (item[name] ?? '') : ''; });
-  F.track_expiry.checked = !!(item && isTrackedAsset(auth.currentUser?.uid, item.id));
   updateVideoExpiry();
   F.is_published.checked = item ? !!item.is_published : true;
   F.is_featured.checked = item ? !!item.is_featured : false;
@@ -788,11 +799,6 @@ form.addEventListener('submit', async (e) => {
       saved = await insertTitle(values);
       state.titles.push(saved);
       toast(`"${saved.title}" added`);
-    }
-    try {
-      rememberAsset(auth.currentUser?.uid, saved.id, saved.title, saved.video_url ?? '', F.track_expiry.checked);
-    } catch {
-      toast('Movie saved, but local expiry tracking could not be updated.');
     }
     dirty = false;
     saving = false;
