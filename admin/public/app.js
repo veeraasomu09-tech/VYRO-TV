@@ -17,7 +17,7 @@ if (window.top !== window.self) {
 const SUPABASE_URL = 'https://jpbgfzslmntmtzvfebiw.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_OtV3sstVzcZzA75BEEyFxw_80kJIzDG';
 const COLUMNS = [
-  'id', 'title', 'banner_url', 'poster_url', 'title_png_url', 'category', 'badge', 'rating', 'year',
+  'id', 'title', 'video_url', 'banner_url', 'poster_url', 'title_png_url', 'category', 'badge', 'rating', 'year',
   'duration', 'certification', 'languages', 'genres', 'description', 'is_featured', 'sort_order',
   'is_published', 'created_at', 'updated_at'
 ].join(',');
@@ -541,7 +541,7 @@ function confirmDialog({ title, text, yes, no = 'Cancel' }) {
 const editor = $('editor');
 const form = $('editor-form');
 const F = form.elements;
-const TEXT_FIELDS = ['title', 'year', 'duration', 'rating', 'certification', 'languages', 'badge', 'category', 'genres', 'description', 'poster_url', 'banner_url', 'title_png_url'];
+const TEXT_FIELDS = ['title', 'year', 'duration', 'rating', 'certification', 'languages', 'badge', 'category', 'genres', 'description', 'poster_url', 'banner_url', 'title_png_url', 'video_url'];
 const URL_FIELDS = ['poster_url', 'banner_url', 'title_png_url'];
 let editing = null;
 let dirty = false;
@@ -725,6 +725,13 @@ function collectForm() {
     if (v && !isHttpsUrl(v)) errors[name] = 'Use a full https:// link.';
     values[name] = orNull(v);
   });
+
+  const video = text('video_url');
+  // Preserve an existing URL unless the admin explicitly changes it.
+  if (!editing || video !== String(editing.video_url ?? '').trim()) {
+    if (video && (video.length > 16000 || !isHttpsUrl(video))) errors.video_url = 'Use a full HTTPS video link (up to 16000 characters).';
+    values.video_url = orNull(video);
+  }
 
   const order = text('sort_order');
   if (!/^-?\d{1,6}$/.test(order)) errors.sort_order = 'Use a whole number.';
