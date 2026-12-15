@@ -818,6 +818,10 @@
   .hero-dot::before { content:''; display:block; width:7px; height:6px; border-radius:999px; background:rgba(236,235,250,.32); transition:width .35s var(--ease),background .35s ease; }
   .hero-dot[aria-current="true"]::before { width:25px; background:var(--orbit); }
   .hero-pause { color:var(--frost); border:1px solid var(--line-strong); background:var(--dust); border-radius:999px; min-width:32px; height:30px; padding:0 9px; font:700 11px var(--font-body); cursor:pointer; }
+  .hero-volume { display:grid; place-items:center; width:38px; height:38px; flex:none; border:1px solid var(--line-strong); border-radius:50%; background:var(--dust); color:var(--frost); cursor:pointer; }
+  .hero-volume[hidden] { display:none; }
+  .hero-volume svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .hero-volume[aria-pressed="false"] .sound-on, .hero-volume[aria-pressed="true"] .sound-off { display:none; }
   .hero-pause[data-mode="skip"] { min-width:66px; padding:0 13px; color:#fff; background:rgba(116,69,249,.24); border-color:rgba(183,156,255,.65); }
   .hero-pause[data-mode="skip"]:hover { background:rgba(116,69,249,.45); }
   .hero-count { font-size:11px; color:var(--mist); font-variant-numeric:tabular-nums; }
@@ -870,6 +874,7 @@
     <div class="hero-controls" id="hero-controls" hidden>
       <span class="hero-count" id="hero-count"></span>
       <div class="hero-dots" id="hero-dots" role="group" aria-label="Choose featured title"></div>
+      <button class="hero-volume" id="hero-volume" type="button" hidden aria-label="Unmute trailer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg></button>
       <button class="hero-pause" id="hero-pause" type="button" aria-label="Pause featured previews">Pause</button>
     </div>
   </section>
@@ -1845,6 +1850,15 @@ function heroCanAnimate() {
 function syncHeroControl() {
   const btn = $('hero-pause');
   const previewPlaying = !!heroPreviewVideo?.classList.contains('is-playing');
+  const volume = $('hero-volume');
+  volume.hidden = !previewPlaying;
+  const audible = previewPlaying && !heroPreviewVideo.muted;
+  volume.setAttribute('aria-pressed', String(audible));
+  volume.setAttribute('aria-label', audible ? 'Mute trailer' : 'Unmute trailer');
+  if (previewPlaying) {
+    const label = heroPreviewVideo.closest('.hero-slide')?.querySelector('.hero-preview-label');
+    if (label) label.textContent = audible ? 'PREVIEW' : 'PREVIEW · MUTED';
+  }
   btn.dataset.mode = previewPlaying ? 'skip' : heroPausedByUser ? 'resume' : 'pause';
   btn.textContent = previewPlaying ? 'Skip' : heroPausedByUser ? 'Resume' : 'Pause';
   btn.setAttribute('aria-label', previewPlaying ? 'Skip trailer and show banner image' : heroPausedByUser ? 'Resume featured previews' : 'Pause featured previews');
@@ -1906,6 +1920,7 @@ function scheduleHeroPreview() {
     heroPreviewVideo=v;v.className='hero-trailer';v.muted=true;v.defaultMuted=true;v.playsInline=true;
     v.preload='none';v.setAttribute('aria-hidden','true');v.disablePictureInPicture=true;
     const fallback=()=>{if(heroPreviewVideo===v)stopHeroPreview();};
+    v.addEventListener('volumechange',()=>{if(heroPreviewVideo===v)syncHeroControl();});
     v.addEventListener('error',fallback,{once:true});v.addEventListener('ended',fallback,{once:true});
     v.addEventListener('playing',()=>{
       if(heroPreviewVideo!==v||!heroCanAnimate())return fallback();
@@ -1942,6 +1957,16 @@ function stopHeroAutoplay() {
   clearInterval(heroAutoplayTimer);heroAutoplayTimer=null;
   stopHeroPreview();heroActiveSlide?.classList.remove('is-current');
 }
+$('hero-volume').addEventListener('click',()=>{
+  const v = heroPreviewVideo;
+  if (!v?.classList.contains('is-playing')) return;
+  v.muted = !v.muted;
+  syncHeroControl();
+  if (!v.muted && v.paused) {
+    const attempt = v.play();
+    attempt?.catch(()=>{ if (heroPreviewVideo === v) { v.muted = true; syncHeroControl(); } });
+  }
+});
 $('hero-pause').addEventListener('click',()=>{
   if (heroPreviewVideo?.classList.contains('is-playing')) {
     heroSkippedItem=heroActiveSlide?.dataset.openIdx ?? null;
