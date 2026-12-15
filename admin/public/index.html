@@ -87,13 +87,13 @@
     </div>
   </header>
 
-  <main class="main">
+  <main class="main" id="movies-main">
     <div class="page-head">
       <div>
         <h1>Movies</h1>
         <p class="sub" id="sync-text">Changes show on veeraplay.in the next time a viewer opens the site.</p>
       </div>
-      <button class="btn btn-ghost" id="refresh-btn" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button>
+      <div class="lm-actions"><a class="btn btn-ghost" href="/link-manager">Link Manager</a><button class="btn btn-ghost" id="refresh-btn" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button></div>
     </div>
 
     <div class="toolbar">
@@ -123,6 +123,26 @@
       <span></span><span>Movie</span><span>Year</span><span>Rating</span><span>Order</span><span>Banner</span><span>On site</span><span></span>
     </div>
     <div class="list" id="list" aria-live="polite"></div>
+  </main>
+  <main class="main lm" id="link-manager" hidden>
+    <div class="page-head"><div><h1>Link Manager</h1><p class="sub">Signed URL metadata checker · IST</p></div><a class="btn btn-ghost" href="/">Back to movies</a></div>
+    <section class="lm-panel">
+      <h2>Add link</h2>
+      <p class="hint">For storage assets you own or have permission to manage. This utility never opens a URL or renews a signature.</p>
+      <form id="lm-form" autocomplete="off">
+        <label class="field"><span>Asset name</span><input id="lm-name" maxlength="160" required placeholder="My storage asset"></label>
+        <label class="field"><span>Signed HTTPS URL</span><textarea id="lm-url" rows="3" maxlength="16000" spellcheck="false" required placeholder="Paste URL to see expiry immediately"></textarea></label>
+        <p id="lm-preview" role="status" class="lm-preview">Paste a link to calculate its expiry.</p>
+        <button class="btn btn-primary" type="submit">Save expiry details</button>
+        <p id="lm-message" role="status"></p>
+      </form>
+    </section>
+    <div class="lm-stats" id="lm-stats" aria-label="Link status filters"></div>
+    <section class="lm-panel">
+      <div class="lm-actions"><h2>Saved links</h2><label class="field"><span>Search</span><input id="lm-search" type="search" placeholder="Asset name"></label></div>
+      <div id="lm-list"></div>
+    </section>
+    <p class="hint">Only asset names, hostnames and timestamps are saved locally per admin account. No URL or signature is saved. Status uses the device clock, not verified server access. This utility is separate from the movie database.</p>
   </main>
 </div>
 
@@ -182,6 +202,8 @@
         <h3>Video</h3>
         <label class="field"><span>Video URL</span><input name="video_url" type="url" maxlength="16000" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
         <p class="hint">Paste a direct HTTPS video link for media you own or have permission to publish. Leave blank if no video is available.</p>
+        <p id="video-expiry-preview" class="lm-preview" role="status">Paste a video link to see its expiry.</p>
+        <label class="toggle-row"><span><b>Track expiry in Link Manager</b><small>Only enable for media you own or are authorized to manage. Saves expiry metadata in this browser.</small></span><input type="checkbox" name="track_expiry" class="switch"></label>
       </section>
 
       <section class="group">

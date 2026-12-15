@@ -1,6 +1,7 @@
 // Veera TV Admin — movie details CMS on admin.veeraplay.in.
 // Access is enforced by Supabase row-level security: only verified Firebase
 // accounts listed in private.admins can insert, update or delete titles.
+import { mountLinkManager, unmountLinkManager, describeExpiry, isTrackedAsset, rememberAsset } from '/link-manager.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signOut,
@@ -243,12 +244,22 @@ function startApp(user) {
   $('account-btn').textContent = (email || user.displayName || 'A').trim().charAt(0).toUpperCase();
   $('account-email').textContent = email ? `Signed in as ${email}` : 'Signed in';
   show('app');
+  const linkRoute = location.pathname === '/link-manager' || location.pathname === '/link-manager/';
+  $('movies-main').hidden = linkRoute;
+  $('link-manager').hidden = !linkRoute;
+  $('search').closest('label').hidden = linkRoute;
+  $('add-btn').hidden = linkRoute;
+  if (linkRoute) {
+    mountLinkManager(user.uid);
+    return;
+  }
   if (!state.started) {
     state.started = true;
     loadTitles();
   }
 }
 function stopApp() {
+  unmountLinkManager();
   state.started = false;
   state.titles = [];
   state.loadedAt = 0;
@@ -554,6 +565,8 @@ function openEditor(item) {
   clearErrors();
   $('form-error').textContent = '';
   TEXT_FIELDS.forEach((name) => { F[name].value = item ? (item[name] ?? '') : ''; });
+  F.track_expiry.checked = !!(item && isTrackedAsset(auth.currentUser?.uid, item.id));
+  updateVideoExpiry();
   F.is_published.checked = item ? !!item.is_published : true;
   F.is_featured.checked = item ? !!item.is_featured : false;
   const nextOrder = state.titles.reduce((m, t) => Math.max(m, Number(t.sort_order) || 0), 0) + 1;
@@ -595,6 +608,7 @@ form.addEventListener('input', (e) => {
   dirty = true;
   const field = e.target.closest('.field');
   if (field) clearFieldError(field);
+  if (name === 'video_url') updateVideoExpiry();
   if (name === 'description') updateDescCount();
   if (name === 'category') syncCatPressed();
   if (name === 'title' && editing) $('rename-hint').hidden = F.title.value.trim() === editing.title;
@@ -604,6 +618,10 @@ form.addEventListener('input', (e) => {
   }
 });
 form.addEventListener('change', (e) => { if (e.target.name) dirty = true; });
+
+function updateVideoExpiry() {
+  $('video-expiry-preview').textContent = describeExpiry(F.video_url.value);
+}
 
 function updateDescCount() {
   $('desc-count').textContent = `${F.description.value.length} / 2000`;
@@ -761,14 +779,20 @@ form.addEventListener('submit', async (e) => {
   saveBtn.disabled = true;
   saveBtn.textContent = 'Saving…';
   try {
+    let saved;
     if (editing) {
-      const saved = await patchTitle(editing.id, values);
+      saved = await patchTitle(editing.id, values);
       Object.assign(byId(editing.id) || editing, saved);
       toast('Changes saved');
     } else {
-      const saved = await insertTitle(values);
+      saved = await insertTitle(values);
       state.titles.push(saved);
       toast(`"${saved.title}" added`);
+    }
+    try {
+      rememberAsset(auth.currentUser?.uid, saved.id, saved.title, saved.video_url ?? '', F.track_expiry.checked);
+    } catch {
+      toast('Movie saved, but local expiry tracking could not be updated.');
     }
     dirty = false;
     saving = false;
@@ -812,7 +836,7 @@ $('signout-btn').addEventListener('click', async () => {
 
 /* ========== Keyboard ========== */
 document.addEventListener('keydown', (e) => {
-  if (screens.app.hidden || editor.open || $('confirm').open) return;
+  if (screens.app.hidden || !$('link-manager').hidden || editor.open || $('confirm').open) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const typing = e.target.closest('input, textarea, select, [contenteditable="true"]');
   if (typing) return;
