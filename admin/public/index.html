@@ -87,13 +87,13 @@
     </div>
   </header>
 
-  <main class="main" id="movies-main">
+  <main class="main">
     <div class="page-head">
       <div>
         <h1>Movies</h1>
         <p class="sub" id="sync-text">Changes show on veeraplay.in the next time a viewer opens the site.</p>
       </div>
-      <div class="lm-actions"><a class="btn btn-ghost" href="/link-manager">Link Manager</a><button class="btn btn-ghost" id="refresh-btn" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button></div>
+      <button class="btn btn-ghost" id="refresh-btn" type="button"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button>
     </div>
 
     <div class="toolbar">
@@ -123,16 +123,6 @@
       <span></span><span>Movie</span><span>Year</span><span>Rating</span><span>Order</span><span>Banner</span><span>On site</span><span></span>
     </div>
     <div class="list" id="list" aria-live="polite"></div>
-  </main>
-  <main class="main lm" id="link-manager" hidden>
-    <div class="page-head"><div><h1>Link Manager</h1><p class="sub">Saved video link expiry · Supabase · IST</p></div><div class="lm-actions"><button class="btn btn-ghost" id="lm-refresh" type="button">Refresh</button><a class="btn btn-ghost" href="/">Back to movies</a></div></div>
-    <p class="hint" id="lm-message" role="status">Loading saved video link metadata…</p>
-    <div class="lm-stats" id="lm-stats" aria-label="Link status filters"></div>
-    <section class="lm-panel">
-      <div class="lm-actions"><h2>Video links</h2><label class="field"><span>Search</span><input id="lm-search" type="search" placeholder="Movie title"></label></div>
-      <div id="lm-list"></div>
-    </section>
-    <p class="hint">Read-only expiry metadata for media you are authorized to manage. Links are read from the existing movie database and never opened or renewed. No signed URLs are stored by this utility. Status is based on the device clock and URL parameters, not verified server access.</p>
   </main>
 </div>
 
@@ -186,14 +176,6 @@
             <label class="field"><span>Title logo link (transparent PNG)</span><input name="title_png_url" type="url" maxlength="2048" placeholder="https://…" autocomplete="off"></label>
           </div>
         </div>
-      </section>
-
-      <section class="group">
-        <h3>Video</h3>
-        <label class="field"><span>Video URL</span><input name="video_url" type="url" maxlength="16000" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
-        <p class="hint">Paste a direct HTTPS video link for media you own or have permission to publish. Leave blank if no video is available.</p>
-        <p id="video-expiry-preview" class="lm-preview" role="status">Paste a video link to see its expiry.</p>
-        <p class="hint">Saved video links appear automatically in Link Manager.</p>
       </section>
 
       <section class="group">

@@ -3,7 +3,6 @@
 import indexHtml from './public/index.html';
 import appCss from './public/app.css';
 import appJs from './public/app.js';
-import linkManagerJs from './public/link-manager.js';
 import icon32 from './public/icon-32.png';
 import icon192 from './public/icon-192.png';
 import mark96 from './public/mark-96.png';
@@ -38,9 +37,6 @@ const SECURITY_HEADERS = {
 
 const FILES = {
   '/': [indexHtml, 'text/html; charset=utf-8', 'no-store'],
-  '/link-manager': [indexHtml, 'text/html; charset=utf-8', 'no-store'],
-  '/link-manager/': [indexHtml, 'text/html; charset=utf-8', 'no-store'],
-  '/link-manager.js': [linkManagerJs, 'text/javascript; charset=utf-8', 'no-cache'],
   '/app.css': [appCss, 'text/css; charset=utf-8', 'no-cache'],
   '/app.js': [appJs, 'text/javascript; charset=utf-8', 'no-cache'],
   '/icon-32.png': [icon32, 'image/png', 'public, max-age=86400'],
