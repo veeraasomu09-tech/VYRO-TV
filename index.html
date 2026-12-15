@@ -818,6 +818,8 @@
   .hero-dot::before { content:''; display:block; width:7px; height:6px; border-radius:999px; background:rgba(236,235,250,.32); transition:width .35s var(--ease),background .35s ease; }
   .hero-dot[aria-current="true"]::before { width:25px; background:var(--orbit); }
   .hero-pause { color:var(--frost); border:1px solid var(--line-strong); background:var(--dust); border-radius:999px; min-width:32px; height:30px; padding:0 9px; font:700 11px var(--font-body); cursor:pointer; }
+  .hero-pause[data-mode="skip"] { min-width:66px; padding:0 13px; color:#fff; background:rgba(116,69,249,.24); border-color:rgba(183,156,255,.65); }
+  .hero-pause[data-mode="skip"]:hover { background:rgba(116,69,249,.45); }
   .hero-count { font-size:11px; color:var(--mist); font-variant-numeric:tabular-nums; }
   @media(min-width:769px) {
     .hero-slide::after { background:linear-gradient(90deg,rgba(10,9,17,.84),rgba(10,9,17,.26) 52%,transparent 80%),linear-gradient(0deg,rgba(10,9,17,.93),transparent 63%); }
@@ -1754,11 +1756,12 @@ let heroSlideCount = 0;
 let heroLoopResetTimer = null;
 let heroPreviewTimer = null, heroPreviewStop = null, heroPreviewVideo = null;
 let heroPausedByUser = false, heroInView = false, heroActiveSlide = null;
+let heroSkippedItem = null;
 const heroReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function renderHero(items) {
   const slides = pickBannerItems(items);
-  stopHeroPreview(); heroActiveSlide = null;
+  stopHeroPreview(); heroActiveSlide = null; heroSkippedItem = null;
   clearTimeout(heroPauseTimeout);
   clearInterval(heroAutoplayTimer);
   heroAutoplayTimer = null;
@@ -1839,6 +1842,13 @@ function heroCanAnimate() {
     !$('home-view').classList.contains('home-view-seeall') &&
     !$('player-view').classList.contains('active') && !$('detail-view').classList.contains('active');
 }
+function syncHeroControl() {
+  const btn = $('hero-pause');
+  const previewPlaying = !!heroPreviewVideo?.classList.contains('is-playing');
+  btn.dataset.mode = previewPlaying ? 'skip' : heroPausedByUser ? 'resume' : 'pause';
+  btn.textContent = previewPlaying ? 'Skip' : heroPausedByUser ? 'Resume' : 'Pause';
+  btn.setAttribute('aria-label', previewPlaying ? 'Skip trailer and show banner image' : heroPausedByUser ? 'Resume featured previews' : 'Pause featured previews');
+}
 function stopHeroPreview() {
   clearTimeout(heroPreviewTimer); clearTimeout(heroPreviewStop);
   heroPreviewTimer = heroPreviewStop = null;
@@ -1847,6 +1857,7 @@ function stopHeroPreview() {
     v.closest('.hero-slide')?.classList.remove('has-preview');
     v.pause(); v.removeAttribute('src'); v.load(); v.remove();
   }
+  syncHeroControl();
 }
 function activeHeroIndex() {
   const step = heroSlideOffset();
@@ -1860,6 +1871,7 @@ function updateHeroSelection() {
     stopHeroPreview();
     heroActiveSlide?.classList.remove('is-current');
     heroActiveSlide = active;
+    if (heroSkippedItem !== null && active?.dataset.openIdx !== heroSkippedItem) heroSkippedItem = null;
     if (heroCanAnimate()) active?.classList.add('is-current');
   }
   const actual = heroSlideCount ? index % heroSlideCount : 0;
@@ -1886,10 +1898,10 @@ function scheduleHeroPreview() {
   if(!slide||!heroCanAnimate()||navigator.connection?.saveData||heroPreviewTimer||heroPreviewVideo)return;
   slide.classList.add('is-current');
   const item=allItems[Number(slide.dataset.openIdx)];
-  if(!item?.trailer_url||item.trailer_url===item.video_url)return;
+  if(!item?.trailer_url||item.trailer_url===item.video_url||heroSkippedItem===slide.dataset.openIdx)return;
   heroPreviewTimer=setTimeout(()=>{
     heroPreviewTimer=null;
-    if(!heroCanAnimate()||heroActiveSlide!==slide||!slide.isConnected)return;
+    if(!heroCanAnimate()||heroActiveSlide!==slide||!slide.isConnected||heroSkippedItem===slide.dataset.openIdx)return;
     const v=document.createElement('video');
     heroPreviewVideo=v;v.className='hero-trailer';v.muted=true;v.defaultMuted=true;v.playsInline=true;
     v.preload='none';v.setAttribute('aria-hidden','true');v.disablePictureInPicture=true;
@@ -1898,6 +1910,7 @@ function scheduleHeroPreview() {
     v.addEventListener('playing',()=>{
       if(heroPreviewVideo!==v||!heroCanAnimate())return fallback();
       v.classList.add('is-playing');slide.classList.add('has-preview');
+      syncHeroControl();
     },{once:true});
     slide.append(v);v.src=item.trailer_url;
     heroPreviewStop=setTimeout(fallback,8500);
@@ -1930,10 +1943,17 @@ function stopHeroAutoplay() {
   stopHeroPreview();heroActiveSlide?.classList.remove('is-current');
 }
 $('hero-pause').addEventListener('click',()=>{
+  if (heroPreviewVideo?.classList.contains('is-playing')) {
+    heroSkippedItem=heroActiveSlide?.dataset.openIdx ?? null;
+    stopHeroPreview();
+    // Keep this artwork visible for a full carousel interval; don't replay
+    // the skipped trailer until the user moves to a different featured title.
+    setupHeroAutoplay();
+    return;
+  }
   heroPausedByUser=!heroPausedByUser;
-  $('hero-pause').textContent=heroPausedByUser?'Resume':'Pause';
-  $('hero-pause').setAttribute('aria-label',heroPausedByUser?'Resume featured previews':'Pause featured previews');
   if(heroPausedByUser)stopHeroAutoplay();else setupHeroAutoplay();
+  syncHeroControl();
 });
 new IntersectionObserver(entries=>{
   heroInView=entries[0].isIntersecting && entries[0].intersectionRatio>=.35;
