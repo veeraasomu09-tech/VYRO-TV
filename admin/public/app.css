@@ -365,3 +365,8 @@ dialog { color: var(--frost); }
 .switch:checked { background: var(--frost); }
 .switch:checked::after { background: var(--ink); }
 .drawer { background: var(--ink); }
+
+
+/* Link Manager utility */
+.lm-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lm-actions a,.lm .btn{text-decoration:none}.lm-panel,.lm-stat{border:1px solid var(--line-strong);border-radius:var(--r);background:var(--nebula);padding:16px}.lm-panel{margin:18px 0}.lm-panel h2{font-size:18px;margin:0 0 12px}.lm-panel form{display:grid;gap:12px}.lm-preview{white-space:pre-line;overflow-wrap:anywhere;background:var(--dust);border-radius:10px;padding:12px;color:var(--frost)}.lm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px}.lm-stat{cursor:pointer;text-align:left;color:var(--frost)}.lm-stat[aria-pressed="true"]{border-color:var(--lavender)}.lm-stat strong{display:block;font-size:24px}.lm-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:16px 0;flex-wrap:wrap}.lm-row div{min-width:0;overflow-wrap:anywhere}.lm-row p{margin:5px 0;white-space:pre-line;color:var(--mist)}.lm-row .lm-status{font-weight:800}.lm-row[data-status="Expired"] .lm-status{color:var(--danger)}.lm-row[data-status="Active"] .lm-status{color:var(--ok)}.lm-row[data-status="Expiring soon"] .lm-status{color:#ffca75}.lm #lm-message{min-height:1.5em;color:var(--lavender)}
+#video-expiry-preview{margin:6px 0;color:var(--mist);font-size:13px}

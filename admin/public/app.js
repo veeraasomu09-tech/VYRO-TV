@@ -1,6 +1,7 @@
 // Veera TV Admin — movie details CMS on admin.veeraplay.in.
 // Access is enforced by Supabase row-level security: only verified Firebase
 // accounts listed in private.admins can insert, update or delete titles.
+import { mountLinkManager, unmountLinkManager, describeExpiry } from '/link-manager.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signOut,
@@ -17,7 +18,7 @@ if (window.top !== window.self) {
 const SUPABASE_URL = 'https://jpbgfzslmntmtzvfebiw.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_OtV3sstVzcZzA75BEEyFxw_80kJIzDG';
 const COLUMNS = [
-  'id', 'title', 'banner_url', 'poster_url', 'title_png_url', 'category', 'badge', 'rating', 'year',
+  'id', 'title', 'video_url', 'banner_url', 'poster_url', 'title_png_url', 'category', 'badge', 'rating', 'year',
   'duration', 'certification', 'languages', 'genres', 'description', 'is_featured', 'sort_order',
   'is_published', 'created_at', 'updated_at'
 ].join(',');
@@ -243,12 +244,34 @@ function startApp(user) {
   $('account-btn').textContent = (email || user.displayName || 'A').trim().charAt(0).toUpperCase();
   $('account-email').textContent = email ? `Signed in as ${email}` : 'Signed in';
   show('app');
+  const linkRoute = location.pathname === '/link-manager' || location.pathname === '/link-manager/';
+  $('movies-main').hidden = linkRoute;
+  $('link-manager').hidden = !linkRoute;
+  $('search').closest('label').hidden = linkRoute;
+  $('add-btn').hidden = linkRoute;
+  if (linkRoute) {
+    mountLinkManager(async () => {
+      const rows = [];
+      // Read all rows in stable ID order, respecting the server's row limit.
+      for (let offset = 0;;) {
+        if (auth.currentUser?.uid !== user.uid) throw new Error('Session ended.');
+        const page = await api('/rest/v1/titles?select=id,title,video_url&order=id.asc&limit=500&offset=' + offset);
+        if (!Array.isArray(page)) throw new Error('Could not read video links.');
+        if (!page.length) break;
+        rows.push(...page);
+        offset += page.length;
+      }
+      return rows;
+    });
+    return;
+  }
   if (!state.started) {
     state.started = true;
     loadTitles();
   }
 }
 function stopApp() {
+  unmountLinkManager();
   state.started = false;
   state.titles = [];
   state.loadedAt = 0;
@@ -541,7 +564,7 @@ function confirmDialog({ title, text, yes, no = 'Cancel' }) {
 const editor = $('editor');
 const form = $('editor-form');
 const F = form.elements;
-const TEXT_FIELDS = ['title', 'year', 'duration', 'rating', 'certification', 'languages', 'badge', 'category', 'genres', 'description', 'poster_url', 'banner_url', 'title_png_url'];
+const TEXT_FIELDS = ['title', 'year', 'duration', 'rating', 'certification', 'languages', 'badge', 'category', 'genres', 'description', 'poster_url', 'banner_url', 'title_png_url', 'video_url'];
 const URL_FIELDS = ['poster_url', 'banner_url', 'title_png_url'];
 let editing = null;
 let dirty = false;
@@ -554,6 +577,7 @@ function openEditor(item) {
   clearErrors();
   $('form-error').textContent = '';
   TEXT_FIELDS.forEach((name) => { F[name].value = item ? (item[name] ?? '') : ''; });
+  updateVideoExpiry();
   F.is_published.checked = item ? !!item.is_published : true;
   F.is_featured.checked = item ? !!item.is_featured : false;
   const nextOrder = state.titles.reduce((m, t) => Math.max(m, Number(t.sort_order) || 0), 0) + 1;
@@ -595,6 +619,7 @@ form.addEventListener('input', (e) => {
   dirty = true;
   const field = e.target.closest('.field');
   if (field) clearFieldError(field);
+  if (name === 'video_url') updateVideoExpiry();
   if (name === 'description') updateDescCount();
   if (name === 'category') syncCatPressed();
   if (name === 'title' && editing) $('rename-hint').hidden = F.title.value.trim() === editing.title;
@@ -604,6 +629,10 @@ form.addEventListener('input', (e) => {
   }
 });
 form.addEventListener('change', (e) => { if (e.target.name) dirty = true; });
+
+function updateVideoExpiry() {
+  $('video-expiry-preview').textContent = describeExpiry(F.video_url.value);
+}
 
 function updateDescCount() {
   $('desc-count').textContent = `${F.description.value.length} / 2000`;
@@ -726,6 +755,13 @@ function collectForm() {
     values[name] = orNull(v);
   });
 
+  const video = text('video_url');
+  // Preserve an existing URL unless the admin explicitly changes it.
+  if (!editing || video !== String(editing.video_url ?? '').trim()) {
+    if (video && (video.length > 16000 || !isHttpsUrl(video))) errors.video_url = 'Use a full HTTPS video link (up to 16000 characters).';
+    values.video_url = orNull(video);
+  }
+
   const order = text('sort_order');
   if (!/^-?\d{1,6}$/.test(order)) errors.sort_order = 'Use a whole number.';
   values.sort_order = Number(order);
@@ -754,12 +790,13 @@ form.addEventListener('submit', async (e) => {
   saveBtn.disabled = true;
   saveBtn.textContent = 'Saving…';
   try {
+    let saved;
     if (editing) {
-      const saved = await patchTitle(editing.id, values);
+      saved = await patchTitle(editing.id, values);
       Object.assign(byId(editing.id) || editing, saved);
       toast('Changes saved');
     } else {
-      const saved = await insertTitle(values);
+      saved = await insertTitle(values);
       state.titles.push(saved);
       toast(`"${saved.title}" added`);
     }
@@ -805,7 +842,7 @@ $('signout-btn').addEventListener('click', async () => {
 
 /* ========== Keyboard ========== */
 document.addEventListener('keydown', (e) => {
-  if (screens.app.hidden || editor.open || $('confirm').open) return;
+  if (screens.app.hidden || !$('link-manager').hidden || editor.open || $('confirm').open) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const typing = e.target.closest('input, textarea, select, [contenteditable="true"]');
   if (typing) return;
