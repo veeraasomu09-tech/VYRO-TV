@@ -22,8 +22,6 @@ const COLUMNS = [
   'duration', 'certification', 'languages', 'genres', 'description', 'is_featured', 'sort_order',
   'is_published', 'created_at', 'updated_at'
 ].join(',');
-let trailerColumnAvailable = false;
-const selectedColumns = () => COLUMNS + (trailerColumnAvailable ? ',trailer_url' : '');
 
 // Firebase web config is public by design. Sign-in pages run on
 // veeraplay.in (its Worker proxies /__/auth), so Google shows that name.
@@ -287,16 +285,7 @@ async function loadTitles() {
   $('refresh-btn').disabled = true;
   if (!state.titles.length) renderSkeleton();
   try {
-    let rows;
-    try {
-      rows = await api(`/rest/v1/titles?select=${COLUMNS},trailer_url&order=sort_order.asc,id.asc`);
-      trailerColumnAvailable = true;
-    } catch (err) {
-      if (!['42703','PGRST204'].includes(err.code)) throw err;
-      // The admin CMS remains usable before the optional migration is applied.
-      rows = await api(`/rest/v1/titles?select=${COLUMNS}&order=sort_order.asc,id.asc`);
-      trailerColumnAvailable = false;
-    }
+    const rows = await api(`/rest/v1/titles?select=${COLUMNS}&order=sort_order.asc,id.asc`);
     state.titles = Array.isArray(rows) ? rows : [];
     state.loadedAt = Date.now();
     renderCategoryFilter();
@@ -509,14 +498,14 @@ function clearFilters() {
 
 /* ========== Data writes ========== */
 async function patchTitle(id, changes) {
-  const rows = await api(`/rest/v1/titles?id=eq.${encodeURIComponent(id)}&select=${selectedColumns()}`, {
+  const rows = await api(`/rest/v1/titles?id=eq.${encodeURIComponent(id)}&select=${COLUMNS}`, {
     method: 'PATCH', body: changes, prefer: 'return=representation'
   });
   if (!Array.isArray(rows) || !rows.length) throw new ApiError("That movie wasn't changed. It may have been deleted — refresh the list.", 404);
   return rows[0];
 }
 async function insertTitle(values) {
-  const rows = await api(`/rest/v1/titles?select=${selectedColumns()}`, { method: 'POST', body: values, prefer: 'return=representation' });
+  const rows = await api(`/rest/v1/titles?select=${COLUMNS}`, { method: 'POST', body: values, prefer: 'return=representation' });
   if (!Array.isArray(rows) || !rows.length) throw new ApiError("The movie wasn't added. Try again.");
   return rows[0];
 }
@@ -575,7 +564,7 @@ function confirmDialog({ title, text, yes, no = 'Cancel' }) {
 const editor = $('editor');
 const form = $('editor-form');
 const F = form.elements;
-const TEXT_FIELDS = ['title', 'year', 'duration', 'rating', 'certification', 'languages', 'badge', 'category', 'genres', 'description', 'poster_url', 'banner_url', 'title_png_url', 'video_url', 'trailer_url'];
+const TEXT_FIELDS = ['title', 'year', 'duration', 'rating', 'certification', 'languages', 'badge', 'category', 'genres', 'description', 'poster_url', 'banner_url', 'title_png_url', 'video_url''];
 const URL_FIELDS = ['poster_url', 'banner_url', 'title_png_url'];
 let editing = null;
 let dirty = false;
@@ -589,9 +578,6 @@ function openEditor(item) {
   $('form-error').textContent = '';
   TEXT_FIELDS.forEach((name) => { F[name].value = item ? (item[name] ?? '') : ''; });
   updateVideoExpiry();
-  $('trailer-help').textContent = trailerColumnAvailable
-    ? 'Use a separate authorized direct HTTPS trailer. Featured movies preview it muted on the home banner. Leave empty for the image fallback.'
-    : 'Trailer storage is not ready. Apply the Supabase trailer_url migration and refresh the movie list before saving a trailer.';
   F.is_published.checked = item ? !!item.is_published : true;
   F.is_featured.checked = item ? !!item.is_featured : false;
   const nextOrder = state.titles.reduce((m, t) => Math.max(m, Number(t.sort_order) || 0), 0) + 1;
@@ -774,15 +760,6 @@ function collectForm() {
   if (!editing || video !== String(editing.video_url ?? '').trim()) {
     if (video && (video.length > 16000 || !isHttpsUrl(video))) errors.video_url = 'Use a full HTTPS video link (up to 16000 characters).';
     values.video_url = orNull(video);
-  }
-
-  const trailer = text('trailer_url');
-  if (!trailerColumnAvailable) {
-    if (trailer) errors.trailer_url = 'Create the trailer_url column in Supabase, then refresh the movie list.';
-  } else if (!editing || trailer !== String(editing.trailer_url ?? '').trim()) {
-    if (trailer && (trailer.length > 16000 || !isHttpsUrl(trailer))) errors.trailer_url = 'Use a full HTTPS trailer link (up to 16000 characters).';
-    else if (trailer && trailer === video) errors.trailer_url = 'Use a separate trailer video, not the main video URL.';
-    else values.trailer_url = orNull(trailer);
   }
 
   const order = text('sort_order');

@@ -799,18 +799,14 @@
 
   /* Cinematic featured banner — scoped to the home carousel. */
   .hero-slide { isolation:isolate; background-image:none; }
-  .hero-art, .hero-trailer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .hero-art { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .hero-art { background-size:cover; background-position:center; background-color:var(--dust); z-index:0; transform:scale(1.01); }
-  .hero-trailer { object-fit:cover; z-index:1; opacity:0; transition:opacity .8s ease; }
-  .hero-trailer.is-playing { opacity:1; }
   .hero-slide::after { z-index:2; background:linear-gradient(0deg,rgba(10,9,17,.97),rgba(10,9,17,.58) 31%,transparent 74%),linear-gradient(90deg,rgba(10,9,17,.42),transparent 70%); }
   .hero-slide.is-current .hero-art:not(.img-loading) { animation:hero-drift 14s cubic-bezier(.2,.6,.4,1) both; }
   .hero-slide.is-current .hero-content { animation:hero-reveal .72s var(--ease) both; }
   .hero-slide.is-current .hero-side-actions { animation:hero-reveal .86s var(--ease) both; }
   @keyframes hero-drift { from{transform:scale(1.01)} to{transform:scale(1.09) translate(-.6%,.35%)} }
   @keyframes hero-reveal { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
-  .hero-preview-label { position:absolute; right:14px; top:14px; z-index:3; background:rgba(10,9,17,.68); border:1px solid var(--line-strong); border-radius:999px; padding:6px 10px; color:#fff; font-size:10px; font-weight:800; letter-spacing:.12em; opacity:0; transition:opacity .3s ease; pointer-events:none; }
-  .hero-slide.has-preview .hero-preview-label { opacity:1; }
   .hero-controls { display:flex; align-items:center; justify-content:center; gap:9px; margin:-7px 16px 12px; min-height:26px; }
   .hero-controls[hidden] { display:none; }
   .hero-dots { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; }
@@ -818,12 +814,6 @@
   .hero-dot::before { content:''; display:block; width:7px; height:6px; border-radius:999px; background:rgba(236,235,250,.32); transition:width .35s var(--ease),background .35s ease; }
   .hero-dot[aria-current="true"]::before { width:25px; background:var(--orbit); }
   .hero-pause { color:var(--frost); border:1px solid var(--line-strong); background:var(--dust); border-radius:999px; min-width:32px; height:30px; padding:0 9px; font:700 11px var(--font-body); cursor:pointer; }
-  .hero-volume { display:grid; place-items:center; width:38px; height:38px; flex:none; border:1px solid var(--line-strong); border-radius:50%; background:var(--dust); color:var(--frost); cursor:pointer; }
-  .hero-volume[hidden] { display:none; }
-  .hero-volume svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-  .hero-volume[aria-pressed="false"] .sound-on, .hero-volume[aria-pressed="true"] .sound-off { display:none; }
-  .hero-pause[data-mode="skip"] { min-width:66px; padding:0 13px; color:#fff; background:rgba(116,69,249,.24); border-color:rgba(183,156,255,.65); }
-  .hero-pause[data-mode="skip"]:hover { background:rgba(116,69,249,.45); }
   .hero-count { font-size:11px; color:var(--mist); font-variant-numeric:tabular-nums; }
   @media(min-width:769px) {
     .hero-slide::after { background:linear-gradient(90deg,rgba(10,9,17,.84),rgba(10,9,17,.26) 52%,transparent 80%),linear-gradient(0deg,rgba(10,9,17,.93),transparent 63%); }
@@ -874,8 +864,7 @@
     <div class="hero-controls" id="hero-controls" hidden>
       <span class="hero-count" id="hero-count"></span>
       <div class="hero-dots" id="hero-dots" role="group" aria-label="Choose featured title"></div>
-      <button class="hero-volume" id="hero-volume" type="button" hidden aria-label="Unmute trailer" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg></button>
-      <button class="hero-pause" id="hero-pause" type="button" aria-label="Pause featured previews">Pause</button>
+      <button class="hero-pause" id="hero-pause" type="button" aria-label="Pause banner rotation">Pause</button>
     </div>
   </section>
 
@@ -1601,7 +1590,6 @@ function normalizeRow(row, index) {
       'mp4_url', 'mp4 url', 'mp4url', 'movie_url', 'movie link', 'media_url',
       'stream_url', 'stream url', 'url', 'link'
     )),
-    trailer_url: normalizeTrailerUrl(pick('trailer_url', 'preview_url')),
     is_featured: TRUTHY.test(String(pick('is_featured', 'featured') || ''))
   };
 }
@@ -1740,15 +1728,6 @@ function cardHTML(item) {
     </div>`;
 }
 
-// A preview is always a separately supplied, authorized HTTPS trailer, never the main movie URL.
-function normalizeTrailerUrl(raw) {
-  if (typeof raw !== 'string' || !raw.trim()) return '';
-  try {
-    const url = new URL(raw.trim());
-    if (url.protocol !== 'https:' || url.username || url.password) return '';
-    return url.href;
-  } catch { return ''; }
-}
 function pickBannerItems(items) {
   const withArt = items.filter((it) => it.bannerUrl || it.poster_url);
   const featured = withArt.filter((it) => it.is_featured);
@@ -1759,14 +1738,12 @@ function pickBannerItems(items) {
 let heroAutoplayTimer = null;
 let heroSlideCount = 0;
 let heroLoopResetTimer = null;
-let heroPreviewTimer = null, heroPreviewStop = null, heroPreviewVideo = null;
 let heroPausedByUser = false, heroInView = false, heroActiveSlide = null;
-let heroSkippedItem = null;
 const heroReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function renderHero(items) {
   const slides = pickBannerItems(items);
-  stopHeroPreview(); heroActiveSlide = null; heroSkippedItem = null;
+  heroActiveSlide = null;
   clearTimeout(heroPauseTimeout);
   clearInterval(heroAutoplayTimer);
   heroAutoplayTimer = null;
@@ -1795,7 +1772,6 @@ function renderHero(items) {
     return `
       <div class="hero-slide" data-open-idx="${item._i}" role="button" tabindex="0" aria-label="${esc(item.title)}">
         <div class="hero-art${bgUrl ? ' img-loading' : ''}" ${bgUrl ? `data-bg="${esc(bgUrl)}"` : ''} aria-hidden="true"></div>
-        <span class="hero-preview-label">PREVIEW · MUTED</span>
         ${badgeHTML}
         <div class="hero-wordmark">VEERA TV</div>
         <div class="hero-content">
@@ -1847,32 +1823,6 @@ function heroCanAnimate() {
     !$('home-view').classList.contains('home-view-seeall') &&
     !$('player-view').classList.contains('active') && !$('detail-view').classList.contains('active');
 }
-function syncHeroControl() {
-  const btn = $('hero-pause');
-  const previewPlaying = !!heroPreviewVideo?.classList.contains('is-playing');
-  const volume = $('hero-volume');
-  volume.hidden = !previewPlaying;
-  const audible = previewPlaying && !heroPreviewVideo.muted;
-  volume.setAttribute('aria-pressed', String(audible));
-  volume.setAttribute('aria-label', audible ? 'Mute trailer' : 'Unmute trailer');
-  if (previewPlaying) {
-    const label = heroPreviewVideo.closest('.hero-slide')?.querySelector('.hero-preview-label');
-    if (label) label.textContent = audible ? 'PREVIEW' : 'PREVIEW · MUTED';
-  }
-  btn.dataset.mode = previewPlaying ? 'skip' : heroPausedByUser ? 'resume' : 'pause';
-  btn.textContent = previewPlaying ? 'Skip' : heroPausedByUser ? 'Resume' : 'Pause';
-  btn.setAttribute('aria-label', previewPlaying ? 'Skip trailer and show banner image' : heroPausedByUser ? 'Resume featured previews' : 'Pause featured previews');
-}
-function stopHeroPreview() {
-  clearTimeout(heroPreviewTimer); clearTimeout(heroPreviewStop);
-  heroPreviewTimer = heroPreviewStop = null;
-  if (heroPreviewVideo) {
-    const v = heroPreviewVideo; heroPreviewVideo = null;
-    v.closest('.hero-slide')?.classList.remove('has-preview');
-    v.pause(); v.removeAttribute('src'); v.load(); v.remove();
-  }
-  syncHeroControl();
-}
 function activeHeroIndex() {
   const step = heroSlideOffset();
   return heroSlideCount && step ? Math.max(0, Math.min(heroSlideCount, Math.round(heroEl.scrollLeft / step))) : 0;
@@ -1882,10 +1832,8 @@ function updateHeroSelection() {
   const active = heroEl.children[index];
   const changed = active !== heroActiveSlide;
   if (changed) {
-    stopHeroPreview();
     heroActiveSlide?.classList.remove('is-current');
     heroActiveSlide = active;
-    if (heroSkippedItem !== null && active?.dataset.openIdx !== heroSkippedItem) heroSkippedItem = null;
     if (heroCanAnimate()) active?.classList.add('is-current');
   }
   const actual = heroSlideCount ? index % heroSlideCount : 0;
@@ -1907,78 +1855,33 @@ function buildHeroDots() {
   }
   updateHeroSelection();
 }
-function scheduleHeroPreview() {
-  const slide=updateHeroSelection();
-  if(!slide||!heroCanAnimate()||navigator.connection?.saveData||heroPreviewTimer||heroPreviewVideo)return;
-  slide.classList.add('is-current');
-  const item=allItems[Number(slide.dataset.openIdx)];
-  if(!item?.trailer_url||item.trailer_url===item.video_url||heroSkippedItem===slide.dataset.openIdx)return;
-  heroPreviewTimer=setTimeout(()=>{
-    heroPreviewTimer=null;
-    if(!heroCanAnimate()||heroActiveSlide!==slide||!slide.isConnected||heroSkippedItem===slide.dataset.openIdx)return;
-    const v=document.createElement('video');
-    heroPreviewVideo=v;v.className='hero-trailer';v.muted=true;v.defaultMuted=true;v.playsInline=true;
-    v.preload='none';v.setAttribute('aria-hidden','true');v.disablePictureInPicture=true;
-    const fallback=()=>{if(heroPreviewVideo===v)stopHeroPreview();};
-    v.addEventListener('volumechange',()=>{if(heroPreviewVideo===v)syncHeroControl();});
-    v.addEventListener('error',fallback,{once:true});v.addEventListener('ended',fallback,{once:true});
-    v.addEventListener('playing',()=>{
-      if(heroPreviewVideo!==v||!heroCanAnimate())return fallback();
-      v.classList.add('is-playing');slide.classList.add('has-preview');
-      syncHeroControl();
-    },{once:true});
-    slide.append(v);v.src=item.trailer_url;
-    heroPreviewStop=setTimeout(fallback,8500);
-    const playing=v.play();if(playing?.catch)playing.catch(fallback);
-  },2500);
-}
 heroEl.addEventListener('scroll', () => {
-  stopHeroPreview();
   updateHeroSelection();
   clearTimeout(heroLoopResetTimer);
-  heroLoopResetTimer=setTimeout(()=>{normalizeHeroLoopPosition();scheduleHeroPreview();},220);
+  heroLoopResetTimer=setTimeout(()=>{normalizeHeroLoopPosition();updateHeroSelection();},220);
 }, { passive:true });
 function setupHeroAutoplay() {
   clearInterval(heroAutoplayTimer); heroAutoplayTimer=null;
   updateHeroSelection();
-  if (!heroCanAnimate()) { stopHeroPreview(); heroActiveSlide?.classList.remove('is-current'); return; }
+  if (!heroCanAnimate()) { heroActiveSlide?.classList.remove('is-current'); return; }
   heroActiveSlide?.classList.add('is-current');
-  scheduleHeroPreview();
   if(heroSlideCount<=1)return;
   heroAutoplayTimer=setInterval(()=>{
     if(!heroCanAnimate())return;
     const step=heroSlideOffset(); if(!step)return;
     const currentIdx=Math.min(heroSlideCount-1,activeHeroIndex());
-    stopHeroPreview();
     heroEl.scrollTo({left:(currentIdx+1)*step,behavior:'smooth'});
   },12000);
 }
 function stopHeroAutoplay() {
   clearInterval(heroAutoplayTimer);heroAutoplayTimer=null;
-  stopHeroPreview();heroActiveSlide?.classList.remove('is-current');
+  heroActiveSlide?.classList.remove('is-current');
 }
-$('hero-volume').addEventListener('click',()=>{
-  const v = heroPreviewVideo;
-  if (!v?.classList.contains('is-playing')) return;
-  v.muted = !v.muted;
-  syncHeroControl();
-  if (!v.muted && v.paused) {
-    const attempt = v.play();
-    attempt?.catch(()=>{ if (heroPreviewVideo === v) { v.muted = true; syncHeroControl(); } });
-  }
-});
 $('hero-pause').addEventListener('click',()=>{
-  if (heroPreviewVideo?.classList.contains('is-playing')) {
-    heroSkippedItem=heroActiveSlide?.dataset.openIdx ?? null;
-    stopHeroPreview();
-    // Keep this artwork visible for a full carousel interval; don't replay
-    // the skipped trailer until the user moves to a different featured title.
-    setupHeroAutoplay();
-    return;
-  }
   heroPausedByUser=!heroPausedByUser;
+  $('hero-pause').textContent=heroPausedByUser?'Resume':'Pause';
+  $('hero-pause').setAttribute('aria-label',heroPausedByUser?'Resume banner rotation':'Pause banner rotation');
   if(heroPausedByUser)stopHeroAutoplay();else setupHeroAutoplay();
-  syncHeroControl();
 });
 new IntersectionObserver(entries=>{
   heroInView=entries[0].isIntersecting && entries[0].intersectionRatio>=.35;
